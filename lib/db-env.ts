@@ -16,6 +16,14 @@
  * Nothing here is ever logged.
  */
 
+type GlobalWithHost = typeof globalThis & { __ccDbHostOverride?: string };
+
+/** Use this host instead of MYSQL_HOST (set at start-up when the configured host is refused but localhost works). */
+export function setDbHostOverride(host: string): void {
+  (globalThis as GlobalWithHost).__ccDbHostOverride = host;
+  ensureDatabaseUrl();
+}
+
 export type DatabaseUrlSource = "MYSQL_* variables" | "DATABASE_URL" | "none";
 
 function clean(value: string | undefined): string {
@@ -25,7 +33,7 @@ function clean(value: string | undefined): string {
 
 /** Sets process.env.DATABASE_URL from the MYSQL_* variables when they are all present. */
 export function ensureDatabaseUrl(): DatabaseUrlSource {
-  const host = clean(process.env.MYSQL_HOST);
+  const host = (globalThis as GlobalWithHost).__ccDbHostOverride || clean(process.env.MYSQL_HOST);
   const user = clean(process.env.MYSQL_USER);
   // The password is taken as typed — only line breaks at the very ends are removed.
   const password = (process.env.MYSQL_PASSWORD ?? "").replace(/^[\r\n]+|[\r\n]+$/g, "");
