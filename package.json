@@ -42,7 +42,6 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
-    "@types/bcryptjs": "^3.0.2",
     "@types/node": "^24",
     "@types/nodemailer": "^8.0.2",
     "@types/qrcode": "^1.5.6",
