@@ -12,6 +12,8 @@ export async function register() {
   if (process.env.NODE_ENV !== "production") return;
   if (process.env.AUTO_DB_SETUP === "false") return;
 
+  const { ensureDatabaseUrl } = await import("./lib/db-env");
+  ensureDatabaseUrl(); // builds DATABASE_URL from MYSQL_* variables when they are set
   const url = process.env.DATABASE_URL || "";
   const { setSetupStatus } = await import("./lib/auto-setup");
   if (!url.startsWith("mysql://")) {

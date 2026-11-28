@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db, describeDbError } from "@/lib/db";
 import { getSetupStatus } from "@/lib/auto-setup";
 import { checkDatabaseUrl } from "@/lib/db-url-check";
+import { ensureDatabaseUrl } from "@/lib/db-env";
 
 /**
  * GET /api/health — is the database reachable and set up?
@@ -14,6 +15,7 @@ import { checkDatabaseUrl } from "@/lib/db-url-check";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  const source = ensureDatabaseUrl();
   const url = process.env.DATABASE_URL || "";
   const urlFormat = !url
     ? "missing"
@@ -36,7 +38,7 @@ export async function GET() {
   }
 
   return NextResponse.json(
-    { ok: database === "ok", database, code, errorType, urlFormat, urlProblems: checkDatabaseUrl(url), setup: getSetupStatus() },
+    { ok: database === "ok", database, code, errorType, urlFormat, urlSource: source, urlProblems: checkDatabaseUrl(url), setup: getSetupStatus() },
     { status: database === "ok" ? 200 : 503, headers: { "Cache-Control": "no-store" } }
   );
 }

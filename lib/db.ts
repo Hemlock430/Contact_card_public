@@ -1,4 +1,8 @@
 import { PrismaClient } from '@prisma/client'
+import { ensureDatabaseUrl } from './db-env'
+
+// Build DATABASE_URL from MYSQL_HOST/USER/PASSWORD/DATABASE when those are set.
+ensureDatabaseUrl()
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined
