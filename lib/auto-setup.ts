@@ -19,6 +19,23 @@ import { db } from "@/lib/db";
 
 let started = false;
 
+/** What the start-up setup did, readable from /api/health (safe: codes and short hints only). */
+export type SetupStatus = {
+  phase: string;
+  code?: string;
+  hint?: string;
+};
+
+type GlobalWithSetup = typeof globalThis & { __ccSetupStatus?: SetupStatus };
+
+export function setSetupStatus(status: SetupStatus): void {
+  (globalThis as GlobalWithSetup).__ccSetupStatus = status;
+}
+
+export function getSetupStatus(): SetupStatus {
+  return (globalThis as GlobalWithSetup).__ccSetupStatus ?? { phase: "not_run" };
+}
+
 const LOG = "[setup]";
 
 const HINTS: Record<string, string> = {
@@ -78,18 +95,21 @@ function strongEnough(pw: string): boolean {
 async function ensureFirstAdmin(): Promise<void> {
   if ((await db.adminUser.count()) > 0) {
     console.info(`${LOG} admin account already exists — nothing to create`);
+    setSetupStatus({ phase: "admin_exists" });
     return;
   }
   const email = (process.env.DEFAULT_ADMIN_EMAIL || "").trim().toLowerCase();
   const password = process.env.DEFAULT_ADMIN_PASSWORD || "";
   if (!EMAIL_RE.test(email)) {
     console.warn(`${LOG} no admin yet — set DEFAULT_ADMIN_EMAIL to a valid email and redeploy to create it`);
+    setSetupStatus({ phase: "no_admin", hint: "DEFAULT_ADMIN_EMAIL is missing or not a valid email" });
     return;
   }
   if (!strongEnough(password) || /REPLACE|CHOOSE|PLACEHOLDER/i.test(password)) {
     console.warn(
       `${LOG} no admin yet — set DEFAULT_ADMIN_PASSWORD (12+ characters with upper, lower, number and symbol) and redeploy`
     );
+    setSetupStatus({ phase: "no_admin", hint: "DEFAULT_ADMIN_PASSWORD is too weak or missing (needs 12+ characters, upper, lower, number, symbol)" });
     return;
   }
   const passwordHash = await bcrypt.hash(password, 12);
@@ -108,6 +128,7 @@ async function ensureFirstAdmin(): Promise<void> {
     create: { id: "default", siteName: "V-Chitra" },
   });
   console.info(`${LOG} created the first admin account (${email}) — you can sign in now`);
+  setSetupStatus({ phase: "admin_created" });
 }
 
 export async function runDatabaseSetup(): Promise<void> {
@@ -115,16 +136,20 @@ export async function runDatabaseSetup(): Promise<void> {
   started = true;
   try {
     console.info(`${LOG} checking the database tables…`);
+    setSetupStatus({ phase: "running" });
     const result = await runMigrations();
     if (!result.ok) {
       const hint = (result.code && HINTS[result.code]) || "see the Prisma error code above";
       console.error(`${LOG} could not set up the tables (${result.code || "unknown error"}): ${hint}`);
+      setSetupStatus({ phase: "tables_failed", code: result.code, hint });
       return;
     }
     console.info(`${LOG} tables are ready`);
+    setSetupStatus({ phase: "tables_ready" });
     await ensureFirstAdmin();
   } catch (err) {
     const name = err && typeof err === "object" && "name" in err ? String((err as { name?: unknown }).name) : "Error";
     console.error(`${LOG} setup stopped (${name}) — the site keeps running`);
+    setSetupStatus({ phase: "error", code: name });
   }
 }

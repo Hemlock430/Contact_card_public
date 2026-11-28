@@ -13,11 +13,14 @@ export async function register() {
   if (process.env.AUTO_DB_SETUP === "false") return;
 
   const url = process.env.DATABASE_URL || "";
+  const { setSetupStatus } = await import("./lib/auto-setup");
   if (!url.startsWith("mysql://")) {
+    setSetupStatus({ phase: "skipped", hint: "DATABASE_URL is missing or does not start with mysql://" });
     console.warn("[setup] DATABASE_URL is missing or is not a mysql:// address — database setup skipped");
     return;
   }
   if (/DB_USER|DB_PASSWORD|DB_NAME|DB_HOST|DATABASE_USER_HERE|DATABASE_HOST_HERE/.test(url)) {
+    setSetupStatus({ phase: "skipped", hint: "DATABASE_URL still contains placeholder words" });
     console.warn(
       "[setup] DATABASE_URL still contains placeholder words (DB_USER / DB_PASSWORD / DB_NAME) — put your real MySQL details in it"
     );
