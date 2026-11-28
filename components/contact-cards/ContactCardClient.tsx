@@ -141,6 +141,17 @@ function SocialIcon({ platform, href }: { platform: string; href: string }) {
       <svg viewBox="0 0 24 24"><path d="M14.5 21v-8h2.7l.5-3.2h-3.2V7.7c0-.9.3-1.6 1.7-1.6h1.6V3.2A22 22 0 0015.4 3c-2.4 0-4 1.5-4 4.3v2.5H8.6V13h2.8v8z" /></svg>
     );
   }
+  if (p.includes("tiktok")) {
+    return (
+      <svg viewBox="0 0 24 24"><path d="M14 3v11.5a3.5 3.5 0 11-3.5-3.5M14 3c.4 2.5 2 4 4.5 4.2" /></svg>
+    );
+  }
+  if (p.includes("telegram") || p.includes("t.me")) {
+    return (
+      <svg viewBox="0 0 24 24"><path d="M21.5 4.5L2.5 11.5l6 2.2 2.3 6.3 3.2-4 4.5 3.3z" /><path d="M8.5 13.7l9-6.7" /></svg>
+    );
+  }
+  if (p.includes("whatsapp") || p.includes("wa.me")) return <WhatsappIcon />;
   // X / Twitter: "x" as a whole word or the x.com host — not every label
   // that merely contains the letter ("Xing", "Nextdoor", …).
   if (p.includes("twitter") || /(^|[^a-z])x([^a-z]|$)|x\.com/.test(p)) {
@@ -158,17 +169,6 @@ function SocialIcon({ platform, href }: { platform: string; href: string }) {
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M8 4c4 4 6 9 5 16M19.5 8c-7-1-12 0-15 6M3 14c5-2 10 0 12 6" /></svg>
     );
   }
-  if (p.includes("tiktok")) {
-    return (
-      <svg viewBox="0 0 24 24"><path d="M14 3v11.5a3.5 3.5 0 11-3.5-3.5M14 3c.4 2.5 2 4 4.5 4.2" /></svg>
-    );
-  }
-  if (p.includes("telegram") || p.includes("t.me")) {
-    return (
-      <svg viewBox="0 0 24 24"><path d="M21.5 4.5L2.5 11.5l6 2.2 2.3 6.3 3.2-4 4.5 3.3z" /><path d="M8.5 13.7l9-6.7" /></svg>
-    );
-  }
-  if (p.includes("whatsapp") || p.includes("wa.me")) return <WhatsappIcon />;
   // Default globe icon
   return <GlobeIcon />;
 }
@@ -310,155 +310,202 @@ export default function ContactCardClient({ data }: { data: ContactCardData }) {
 
   const brand = data.cardBrandColor ? brandVariables(data.cardBrandColor) : null;
 
+  // ── Quick actions: the five things people do most, one tap each ──
+  const callPhone = data.phones.find((p) => p.type !== "whatsapp") || null;
+  const waPhone = data.phones.find((p) => p.type === "whatsapp") || null;
+  const firstEmail = data.emails[0] || null;
+  const mapsHref = hasOffice
+    ? `https://maps.google.com/?q=${encodeURIComponent(data.officeAddress.replace(/\n/g, ", "))}`
+    : "";
+  const quick: { key: string; label: string; href: string; external: boolean; icon: React.ReactNode }[] = [];
+  if (callPhone) quick.push({ key: "call", label: "Call", href: telHref(callPhone.number), external: false, icon: <PhoneIcon /> });
+  if (waPhone) quick.push({ key: "wa", label: "WhatsApp", href: whatsappHref(waPhone.number), external: true, icon: <WhatsappIcon /> });
+  if (firstEmail) quick.push({ key: "mail", label: "Email", href: `mailto:${firstEmail.address}`, external: false, icon: <EmailIcon /> });
+  if (hasOffice) quick.push({ key: "map", label: "Directions", href: mapsHref, external: true, icon: <MapIcon /> });
+  if (hasWebsite) quick.push({ key: "web", label: "Website", href: data.websiteUrl, external: true, icon: <GlobeIcon /> });
+
+  const logoSrc = data.studioLogoUrl
+    ? data.studioLogoUrl.startsWith("http") || data.studioLogoUrl.startsWith("/")
+      ? data.studioLogoUrl
+      : `${data.siteUrl}/${data.studioLogoUrl}`
+    : "";
+
   return (
     <>
       <style>{CARD_CSS}</style>
-      {/*Inject the team member's custom brand color as a CSS
-          custom property override. This overrides the --cc-brand value
-          from the static CARD_CSS so all brand-colored elements (buttons,
-          icons, role text, section labels) pick up the admin's chosen
-          color. Falls back to the default #c08ab4 when no color is set. */}
+      {/* The team member's custom brand colour overrides the default
+          --cc-brand so buttons, icons, chips and glows pick it up. */}
       {brand && brand.brand.toLowerCase() !== "#c08ab4" && (
         <style>{`:root { --cc-brand: ${brand.brand}; --cc-brand-soft: ${brand.soft}; }`}</style>
       )}
-      <main className="cc-card">
-        {/*RESTORED the .cc-top row with the V-Chitra logo (top-left
-            of the card). The user's marked-up screenshot explicitly says
-            "DO NOT REMOVE" next to the in-card logo.
-            The public site's own header (with its logo + hamburger) is
-            still suppressed — see PublicChromeWrapper.tsx (isContactCardRoute).
-            Top-right of the card is intentionally empty — the in-card
-            hamburger from  was removed per the user's "REMOVE" annotation
-            that pointed at the in-card hamburger (NOT the logo). */}
-        <div className="cc-top">
-          <a
-            className="cc-logo"
-            href={data.siteUrl || "/"}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`Visit ${data.siteName} website`}
-          >
-            {data.studioLogoUrl ? (
-              <img
-                className="cc-logo-img"
-                src={data.studioLogoUrl.startsWith("http") || data.studioLogoUrl.startsWith("/") ? data.studioLogoUrl : `${data.siteUrl}${data.studioLogoUrl.startsWith("/") ? "" : "/"}${data.studioLogoUrl}`}
-                alt={data.siteName}
-              />
-            ) : (
-              <>
-                <span className="cc-mark">V</span>
-                {data.siteName}
-              </>
+      <main className="cc-page">
+        <div className="cc-glow" aria-hidden="true" />
+        <div className="cc-wrap">
+          {/* Brand row — the in-card logo links to the site. */}
+          <header className="cc-top cc-in" style={{ animationDelay: "0ms" }}>
+            <a className="cc-logo" href={data.siteUrl || "/"} target="_blank" rel="noopener noreferrer" aria-label={`Visit ${data.siteName} website`}>
+              {logoSrc ? (
+                <img className="cc-logo-img" src={logoSrc} alt={data.siteName} />
+              ) : (
+                <>
+                  <span className="cc-mark">V</span>
+                  {data.siteName}
+                </>
+              )}
+            </a>
+          </header>
+
+          {/* Hero — photo, name, role / company, short bio */}
+          <section className="cc-hero cc-in" style={{ animationDelay: "60ms" }}>
+            <div className="cc-ring">
+              {data.avatar ? (
+                <img
+                  className="cc-avatar-img"
+                  src={data.avatar}
+                  alt={data.name}
+                  onError={(e) => {
+                    (e.currentTarget as HTMLImageElement).style.display = "none";
+                  }}
+                />
+              ) : (
+                <div className="cc-avatar-initials">{initials(data.name)}</div>
+              )}
+            </div>
+            <h1 className="cc-name">{data.name}</h1>
+            {(data.role || data.organization) && (
+              <div className="cc-chips">
+                {data.role && <span className="cc-chip cc-chip-role">{data.role}</span>}
+                {data.organization && <span className="cc-chip">{data.organization}</span>}
+              </div>
             )}
-          </a>
-        </div>
+            {data.bio && <p className="cc-bio">{data.bio}</p>}
+          </section>
 
-        <div className="cc-id">
-          {/* Team photo (avatar) — round, centered. Falls back to initials. */}
-          {data.avatar ? (
-            <img
-              className="cc-avatar-img"
-              src={data.avatar}
-              alt={data.name}
-              onError={(e) => {
-                (e.currentTarget as HTMLImageElement).style.display = "none";
-              }}
-            />
-          ) : (
-            <div className="cc-avatar-initials">{initials(data.name)}</div>
-          )}
-          <h1>{data.name}</h1>
-          {data.role && <p className="cc-role">{data.role}</p>}
-          {data.organization && <p className="cc-org">{data.organization}</p>}
-          {data.bio && <p className="cc-bio">{data.bio}</p>}
-        </div>
-
-        <div className="cc-actions">
-          {/*Single primary "Save to Contact" action — a real navigation to
-              the server-side vCard URL (/contact/<code>/vcard?sharer_id=...).
-              Visiting a text/vcard URL opens the phone's native save-contact
-              sheet/tab directly (iOS contact preview / Android Contacts) —
-              no Blob download step. The secondary button shares the card link. */}
-          <a className="cc-act cc-primary" href={vcardHref} onClick={handleSaveContact}>
-            <SaveIcon /> Save Contact
-          </a>
-          <button type="button" className="cc-act" onClick={() => void handleShare()} aria-label="Share this contact">
-            <ShareIcon /> Share Contact
-          </button>
-        </div>
-
-        {hasPhones && (
-          <div className="cc-group">
-            <div className="cc-label">Phone</div>
-            {data.phones.map((p, i) => {
-              const href = p.type === "whatsapp" ? whatsappHref(p.number) : telHref(p.number);
-              return (
-                <a key={i} className="cc-row" href={href} target={p.type === "whatsapp" ? "_blank" : undefined} rel={p.type === "whatsapp" ? "noopener noreferrer" : undefined}>
-                  <span className="cc-ico">
-                    {p.type === "whatsapp" ? <WhatsappIcon /> : p.type === "office" ? <OfficeIcon /> : <PhoneIcon />}
-                  </span>
-                  <span className="cc-rt"><b>{p.number}</b><span>{p.label}</span></span>
-                  <span className="cc-chev"><ChevronIcon /></span>
-                </a>
-              );
-            })}
+          {/* Main actions */}
+          <div className="cc-actions cc-in" style={{ animationDelay: "120ms" }}>
+            {/* Save Contact: a real navigation to the server-side vCard URL.
+                iPhone opens "Add Contact"; Android opens the Contacts screen
+                (see handleSaveContact); computers download the .vcf. */}
+            <a className="cc-act cc-primary" href={vcardHref} onClick={handleSaveContact}>
+              <SaveIcon /> Save Contact
+            </a>
+            <button type="button" className="cc-act" onClick={() => void handleShare()} aria-label="Share this contact">
+              <ShareIcon /> Share Contact
+            </button>
           </div>
-        )}
 
-        {hasEmails && (
-          <div className="cc-group">
-            <div className="cc-label">Email</div>
-            {data.emails.map((e, i) => (
-              <a key={i} className="cc-row" href={`mailto:${e.address}`}>
-                <span className="cc-ico"><EmailIcon /></span>
-                <span className="cc-rt"><b>{e.address}</b><span>{e.label}</span></span>
-                <span className="cc-chev"><ChevronIcon /></span>
-              </a>
-            ))}
-          </div>
-        )}
-
-        {(hasOffice || hasWebsite) && (
-          <div className="cc-group">
-            <div className="cc-label">Office &amp; web</div>
-            {hasOffice && (
-              <a className="cc-row cc-addr" href={`https://maps.google.com/?q=${encodeURIComponent(data.officeAddress.replace(/\n/g, ", "))}`} target="_blank" rel="noopener noreferrer">
-                <span className="cc-ico"><MapIcon /></span>
-                <span className="cc-rt"><b>{data.officeAddress.split("\n").map((line, i) => (<span key={i} style={{ display: "block" }}>{line}</span>))}</b><span>Get directions</span></span>
-                <span className="cc-chev"><ChevronIcon /></span>
-              </a>
-            )}
-            {hasWebsite && (
-              <a className="cc-row" href={data.websiteUrl} target="_blank" rel="noopener noreferrer">
-                <span className="cc-ico"><GlobeIcon /></span>
-                <span className="cc-rt"><b>{data.websiteUrl.replace(/^https?:\/\//, "").replace(/\/$/, "")}</b><span>Personal website</span></span>
-                <span className="cc-chev"><ChevronIcon /></span>
-              </a>
-            )}
-          </div>
-        )}
-
-        {hasSocials && (
-          <div className="cc-group">
-            <div className="cc-label">Social</div>
-            <div className="cc-socials">
-              {data.socials.map((s, i) => (
-                <a key={i} className="cc-soc" href={s.href} target="_blank" rel="noopener noreferrer" aria-label={s.label}>
-                  <SocialIcon platform={s.label} href={s.href} />
+          {/* One-tap quick actions */}
+          {quick.length > 0 && (
+            <nav className="cc-quick cc-in" style={{ animationDelay: "180ms" }} aria-label="Quick actions">
+              {quick.map((q) => (
+                <a
+                  key={q.key}
+                  className="cc-q"
+                  href={q.href}
+                  target={q.external ? "_blank" : undefined}
+                  rel={q.external ? "noopener noreferrer" : undefined}
+                >
+                  <span className="cc-q-ico">{q.icon}</span>
+                  <span className="cc-q-label">{q.label}</span>
                 </a>
               ))}
-            </div>
-          </div>
-        )}
+            </nav>
+          )}
 
-        {/*Footer now has TWO separate lines:
-            Line 1: bold (the site name / organization / custom text)
-            Line 2: regular weight (e.g. "Powered by V-Chitra")
-            They render on separate lines instead of being joined with " · ". */}
-        <div className="cc-foot">
-          <div className="cc-foot-line1">{data.footerTextLine1 || data.siteName}</div>
-          <div className="cc-foot-line2">{data.footerTextLine2 || "Powered by V-Chitra"}</div>
+          {hasPhones && (
+            <section className="cc-panel cc-in" style={{ animationDelay: "240ms" }}>
+              <h2 className="cc-label">Phone</h2>
+              {data.phones.map((p, i) => {
+                const href = p.type === "whatsapp" ? whatsappHref(p.number) : telHref(p.number);
+                return (
+                  <a
+                    key={i}
+                    className="cc-row"
+                    href={href}
+                    target={p.type === "whatsapp" ? "_blank" : undefined}
+                    rel={p.type === "whatsapp" ? "noopener noreferrer" : undefined}
+                  >
+                    <span className="cc-ico">
+                      {p.type === "whatsapp" ? <WhatsappIcon /> : p.type === "office" ? <OfficeIcon /> : <PhoneIcon />}
+                    </span>
+                    <span className="cc-rt">
+                      <span className="cc-rl">{p.label}</span>
+                      <b>{p.number}</b>
+                    </span>
+                    <span className="cc-chev"><ChevronIcon /></span>
+                  </a>
+                );
+              })}
+            </section>
+          )}
+
+          {hasEmails && (
+            <section className="cc-panel cc-in" style={{ animationDelay: "290ms" }}>
+              <h2 className="cc-label">Email</h2>
+              {data.emails.map((e, i) => (
+                <a key={i} className="cc-row" href={`mailto:${e.address}`}>
+                  <span className="cc-ico"><EmailIcon /></span>
+                  <span className="cc-rt">
+                    <span className="cc-rl">{e.label}</span>
+                    <b>{e.address}</b>
+                  </span>
+                  <span className="cc-chev"><ChevronIcon /></span>
+                </a>
+              ))}
+            </section>
+          )}
+
+          {(hasOffice || hasWebsite) && (
+            <section className="cc-panel cc-in" style={{ animationDelay: "340ms" }}>
+              <h2 className="cc-label">Office &amp; web</h2>
+              {hasOffice && (
+                <a className="cc-row cc-addr" href={mapsHref} target="_blank" rel="noopener noreferrer">
+                  <span className="cc-ico"><MapIcon /></span>
+                  <span className="cc-rt">
+                    <span className="cc-rl">Get directions</span>
+                    <b>
+                      {data.officeAddress.split("\n").map((line, i) => (
+                        <span key={i} style={{ display: "block" }}>{line}</span>
+                      ))}
+                    </b>
+                  </span>
+                  <span className="cc-chev"><ChevronIcon /></span>
+                </a>
+              )}
+              {hasWebsite && (
+                <a className="cc-row" href={data.websiteUrl} target="_blank" rel="noopener noreferrer">
+                  <span className="cc-ico"><GlobeIcon /></span>
+                  <span className="cc-rt">
+                    <span className="cc-rl">Website</span>
+                    <b>{data.websiteUrl.replace(/^https?:\/\//, "").replace(/\/$/, "")}</b>
+                  </span>
+                  <span className="cc-chev"><ChevronIcon /></span>
+                </a>
+              )}
+            </section>
+          )}
+
+          {hasSocials && (
+            <section className="cc-panel cc-in" style={{ animationDelay: "390ms" }}>
+              <h2 className="cc-label">Social</h2>
+              <div className="cc-socials">
+                {data.socials.map((s, i) => (
+                  <a key={i} className="cc-soc" href={s.href} target="_blank" rel="noopener noreferrer" aria-label={s.label}>
+                    <SocialIcon platform={s.label} href={s.href} />
+                    <span>{s.label}</span>
+                  </a>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* Footer: two lines — bold line 1, regular line 2. */}
+          <footer className="cc-foot cc-in" style={{ animationDelay: "440ms" }}>
+            <div className="cc-foot-line1">{data.footerTextLine1 || data.siteName}</div>
+            <div className="cc-foot-line2">{data.footerTextLine2 || "Powered by V-Chitra"}</div>
+          </footer>
         </div>
+
         {shareOpen && (
           <div className="cc-share-overlay" role="dialog" aria-modal="true" aria-label="Share this contact" onClick={() => setShareOpen(false)}>
             <div className="cc-share-sheet" onClick={(e) => e.stopPropagation()}>
@@ -482,290 +529,324 @@ export default function ContactCardClient({ data }: { data: ContactCardData }) {
           </div>
         )}
       </main>
-
-      {/*Removed the share sheet (the QR + copy-link modal was
-          removed when the Share button was replaced with "Save to Contact"). */}
     </>
   );
 }
 
-// ── All the CSS scoped to .cc-* classes (matches contact-card.html) ──
+// ── All the CSS, scoped to .cc-* classes (the page needs no global CSS) ──
 const CARD_CSS = `
-/* Public-site typography leak guard.
-   The public site's styles/template.css overrides h1-h6, p, body, .tag, etc.
-   with BentonSans Comp Black / Impact / uppercase / tight tracking. Those
-   rules are GLOBAL (element selectors) and would leak into the contact-card
-   page because the card lives in the same DOM tree.
-   This guard resets ALL font properties inside .cc-card to the card's
-   intended values (Poppins for body, Segoe UI for headings) using
-   !important so it wins over the public overrides. */
-.cc-card,
-.cc-card * {
+/* Typography guard: the public site's global styles must not leak into the card. */
+.cc-page,
+.cc-page * {
   font-family: Poppins, system-ui, -apple-system, "Segoe UI", sans-serif !important;
   letter-spacing: normal !important;
   text-transform: none !important;
-  font-weight: 400;
+  box-sizing: border-box;
 }
-.cc-card h1, .cc-card h2, .cc-card h3 {
-  font-family: Poppins, system-ui, -apple-system, "Segoe UI", sans-serif !important;
-  font-weight: 600 !important;
-  letter-spacing: -.01em !important;
-  text-transform: none !important;
-}
-/* Restore the .cc-label / .cc-foot / .cc-logo uppercase + tracking (intentional design) */
-.cc-card .cc-label,
-.cc-card .cc-foot,
-.cc-card .cc-logo {
-  text-transform: uppercase !important;
-  letter-spacing: .14em !important;
-}
+.cc-page h1, .cc-page h2 { margin: 0; font-weight: 600 !important; }
+.cc-page .cc-label { text-transform: uppercase !important; letter-spacing: .14em !important; }
+.cc-page .cc-logo { text-transform: uppercase !important; letter-spacing: .14em !important; }
+.cc-page .cc-rl { text-transform: none !important; }
 
-:root{
-  /* Dark theme only (the user removed the light theme). The card
-     is dark regardless of the visitor's OS theme or browser preferences.
-     These were the same values from the old :root[data-theme="dark"]
-     block — moved to the default :root so they always apply. */
-  --cc-bg:#0d0c0c; --cc-surface:#161514; --cc-line:#2a2826;
-  --cc-text:#f2efec; --cc-muted:#948c85;
-  --cc-brand:#c08ab4; --cc-brand-soft:rgba(192,138,180,.12);
-  --cc-shadow:0 1px 2px rgba(0,0,0,.4),0 12px 40px rgba(0,0,0,.45);
+:root {
+  /* Dark theme only. */
+  --cc-bg: #07080b;
+  --cc-surface: #14151a;
+  --cc-line: rgba(255, 255, 255, 0.09);
+  --cc-text: #f4f2f6;
+  --cc-muted: #9a96a3;
+  --cc-brand: #c08ab4;
+  --cc-brand-soft: rgba(192, 138, 180, 0.12);
 }
+html { background: var(--cc-bg); }
 body {
   margin: 0;
-  /* Force the contact-card body bg to --cc-bg (the dark card bg).
-     The global public-site CSS sets body background-color: var(--base) which
-     is the main site's dark base (#0F0F0F — slightly different from the
-     card's #0D0C0C). !important ensures the card's bg wins so the card
-     sits on its own color instead of sitting on the main site's slightly
-     different dark. */
   background: var(--cc-bg) !important;
   color: var(--cc-text) !important;
   font-family: Poppins, system-ui, -apple-system, "Segoe UI", sans-serif !important;
-  font-weight: 300;
   -webkit-font-smoothing: antialiased;
-  padding: 24px 16px 56px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cc-page {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100svh;
   display: flex;
   justify-content: center;
-}
-.cc-card {
-  width: 100%;
-  max-width: 420px;
-  /* No box: the content sits straight on the black page background. */
-  background: transparent;
-  border: none;
-  border-radius: 0;
-  box-shadow: none;
   overflow: hidden;
+  color: var(--cc-text);
 }
-/* RESTORED .cc-top, .cc-logo, .cc-logo-img, .cc-mark CSS rules.
-   The in-card V-Chitra logo (top-left of the contact card) is back.
-   The user's marked-up screenshot explicitly said "DO NOT REMOVE" next
-   to this logo. The public site's own header (with its separate logo +
-   hamburger) is still suppressed via PublicChromeWrapper.tsx. */
-.cc-top {
-  padding: 22px 24px 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+/* Soft glow of the brand colour behind the photo. */
+.cc-glow {
+  position: absolute;
+  top: -160px;
+  left: 50%;
+  width: 760px;
+  height: 560px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  background: radial-gradient(closest-side, var(--cc-brand-soft), transparent 75%);
+  opacity: 1;
 }
+@supports (background: color-mix(in srgb, red 10%, blue)) {
+  .cc-glow {
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--cc-brand) 34%, transparent), transparent 75%);
+  }
+}
+.cc-wrap {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 440px;
+  padding: 22px 20px 44px;
+}
+
+/* Entrance animation */
+@keyframes cc-up {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+.cc-in { opacity: 0; animation: cc-up .55s cubic-bezier(.2, .7, .2, 1) forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .cc-in { opacity: 1; animation: none; }
+}
+
+/* Top brand row */
+.cc-top { display: flex; align-items: center; justify-content: center; padding: 4px 0 6px; }
 .cc-logo {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 9px;
-  font-size: 13px;
-  letter-spacing: .14em;
-  text-transform: uppercase;
+  font-size: 12px;
   font-weight: 500;
-  color: inherit;
+  color: var(--cc-muted);
   text-decoration: none;
-  cursor: pointer;
-  transition: opacity .15s;
+  transition: color .15s;
 }
-.cc-logo:hover { opacity: .75; }
-/* admin-uploaded studio logo image (overrides the "V" mark + text) */
-.cc-logo-img {
-  height: 26px;
-  width: auto;
-  max-width: 140px;
-  object-fit: contain;
-  display: block;
-}
+.cc-logo:hover { color: var(--cc-text); }
+.cc-logo-img { height: 30px; width: auto; max-width: 160px; object-fit: contain; display: block; }
 .cc-mark {
   width: 26px;
   height: 26px;
-  border-radius: 7px;
+  border-radius: 8px;
   background: var(--cc-brand);
   color: #fff;
   display: grid;
   place-items: center;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0;
 }
-.cc-id {
-  padding: 26px 24px 22px;
-  text-align: center !important;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
+
+/* Hero */
+.cc-hero { text-align: center; padding: 18px 0 8px; }
+.cc-ring {
+  width: 132px;
+  height: 132px;
+  margin: 0 auto 18px;
+  padding: 3px;
+  border-radius: 50%;
+  background: conic-gradient(from 210deg, var(--cc-brand), rgba(255, 255, 255, 0.85), var(--cc-brand), rgba(255, 255, 255, 0.15), var(--cc-brand));
+  box-shadow: 0 14px 50px -14px var(--cc-brand);
 }
 .cc-avatar-img,
 .cc-avatar-initials {
-  width: 96px;
-  height: 96px;
+  width: 100%;
+  height: 100%;
   border-radius: 50%;
-  margin: 0 auto 16px;
-  display: block;
+  border: 3px solid var(--cc-bg);
   object-fit: cover;
-  background: var(--cc-brand-soft);
-  border: 1px solid var(--cc-line);
+  background: var(--cc-surface);
+  display: block;
 }
 .cc-avatar-initials {
   display: grid;
   place-items: center;
-  font-size: 30px;
-  font-weight: 500;
-  color: var(--cc-brand);
-}
-.cc-card h1 {
-  margin: 0;
-  font-size: 25px;
+  font-size: 38px;
   font-weight: 600;
-  letter-spacing: -.01em;
-  font-family: Poppins, system-ui, -apple-system, "Segoe UI", sans-serif !important;
-  text-align: center !important;
-  width: 100% !important;
-  display: block !important;
-}
-.cc-role {
-  margin: 5px 0 0;
-  font-size: 14px;
   color: var(--cc-brand);
-  font-weight: 400;
 }
-.cc-org {
-  margin: 2px 0 0;
-  font-size: 13px;
+.cc-name {
+  font-size: 30px;
+  line-height: 1.15;
+  letter-spacing: -.02em !important;
+  margin-bottom: 12px !important;
+}
+.cc-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 14px; }
+.cc-chip {
+  padding: 5px 13px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 500;
   color: var(--cc-muted);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--cc-line);
+}
+.cc-chip-role {
+  color: var(--cc-brand);
+  background: var(--cc-brand-soft);
+  border-color: var(--cc-brand-soft);
+}
+@supports (background: color-mix(in srgb, red 10%, blue)) {
+  .cc-chip-role { border-color: color-mix(in srgb, var(--cc-brand) 35%, transparent); }
 }
 .cc-bio {
-  margin: 15px auto 0;
-  max-width: 300px;
-  font-size: 13px;
+  margin: 0 auto;
+  max-width: 340px;
+  font-size: 14px;
   line-height: 1.65;
   color: var(--cc-muted);
 }
-.cc-actions {
-  display: flex;
-  gap: 9px;
-  padding: 0 24px 24px;
-}
+
+/* Main buttons */
+.cc-actions { display: flex; gap: 10px; padding: 22px 0 6px; }
 .cc-act {
   flex: 1;
-  padding: 13px 10px;
-  border-radius: 11px;
-  font-family: inherit;
-  font-size: 13px;
+  min-height: 50px;
+  padding: 12px 10px;
+  border-radius: 16px;
+  font-size: 14px;
   font-weight: 500;
   cursor: pointer;
   border: 1px solid var(--cc-line);
-  background: transparent;
+  background: rgba(255, 255, 255, 0.04);
   color: var(--cc-text);
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: 8px;
   text-decoration: none;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: transform .15s, background .15s, border-color .15s, box-shadow .15s;
 }
+.cc-act:hover { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.18); }
+.cc-act:active { transform: scale(.98); }
 .cc-act.cc-primary {
-  background: var(--cc-brand);
-  border-color: var(--cc-brand);
   color: #fff;
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--cc-brand), var(--cc-brand));
+  box-shadow: 0 10px 28px -10px var(--cc-brand);
 }
-.cc-act:active { transform: translateY(1px); }
-.cc-act svg,
-.cc-row svg,
-.cc-soc svg {
-  width: 16px;
-  height: 16px;
-  stroke: currentColor;
-  fill: none;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  flex: none;
+@supports (background: color-mix(in srgb, red 10%, blue)) {
+  .cc-act.cc-primary {
+    background: linear-gradient(135deg, var(--cc-brand), color-mix(in srgb, var(--cc-brand) 60%, #000));
+  }
 }
-.cc-group { border-top: 1px solid var(--cc-line); }
-.cc-label {
-  padding: 16px 24px 8px;
-  font-size: 10px;
-  letter-spacing: .16em;
-  text-transform: uppercase;
+.cc-act.cc-primary:hover { box-shadow: 0 14px 34px -10px var(--cc-brand); filter: brightness(1.06); }
+.cc-act svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+
+/* Quick actions */
+.cc-quick { display: flex; justify-content: center; gap: 16px; padding: 18px 0 8px; flex-wrap: wrap; }
+.cc-q {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 62px;
+  text-decoration: none;
   color: var(--cc-muted);
+  font-size: 11.5px;
   font-weight: 500;
+  transition: color .15s, transform .15s;
+}
+.cc-q:hover { color: var(--cc-text); transform: translateY(-2px); }
+.cc-q-ico {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--cc-brand);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--cc-line);
+  transition: background .15s, border-color .15s;
+}
+.cc-q:hover .cc-q-ico { background: var(--cc-brand-soft); border-color: var(--cc-brand); }
+.cc-q-ico svg { width: 21px; height: 21px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Section panels */
+.cc-panel {
+  margin-top: 14px;
+  padding: 6px 6px 8px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--cc-line);
+}
+.cc-label {
+  padding: 12px 14px 6px;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--cc-muted);
 }
 .cc-row {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 11px 24px;
+  gap: 13px;
+  padding: 11px 12px;
+  border-radius: 16px;
   text-decoration: none;
-  color: inherit;
+  color: var(--cc-text);
+  transition: background .15s;
 }
-.cc-row:hover { background: var(--cc-brand-soft); }
+.cc-row:hover { background: rgba(255, 255, 255, 0.05); }
+.cc-row:active { background: rgba(255, 255, 255, 0.08); }
 .cc-ico {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: var(--cc-brand);
   background: var(--cc-brand-soft);
-  color: var(--cc-brand);
-  display: grid;
-  place-items: center;
-  flex: none;
 }
-.cc-rt { min-width: 0; flex: 1; text-align: left; }
+.cc-ico svg, .cc-chev svg, .cc-soc svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.cc-rt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cc-rl { font-size: 11.5px; font-weight: 400; color: var(--cc-muted); }
 .cc-rt b {
-  display: block;
-  font-size: 14px;
-  font-weight: 400;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--cc-text);
+  overflow-wrap: anywhere;
+  line-height: 1.4;
 }
-.cc-rt span {
-  display: block;
-  font-size: 11px;
-  color: var(--cc-muted);
-  margin-top: 1px;
-}
-.cc-chev { color: var(--cc-muted); opacity: .5; }
-.cc-addr .cc-rt b {
-  white-space: normal;
-  font-size: 13px;
-  line-height: 1.55;
-}
-.cc-socials {
-  display: flex;
-  gap: 9px;
-  padding: 14px 24px 22px;
-  flex-wrap: wrap;
-}
+.cc-chev { color: var(--cc-muted); display: grid; opacity: .6; transition: transform .15s, opacity .15s; }
+.cc-row:hover .cc-chev { transform: translateX(3px); opacity: 1; }
+
+/* Social chips */
+.cc-socials { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 10px 10px; }
 .cc-soc {
-  /* (R2) WCAG 2.5.5 minimum 44×44px touch target — bumped from 42px. */
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  border: 1px solid var(--cc-line);
-  display: grid;
-  place-items: center;
-  color: var(--cc-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
   text-decoration: none;
+  color: var(--cc-text);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--cc-line);
+  transition: background .15s, border-color .15s, color .15s;
 }
-.cc-soc:hover {
-  color: var(--cc-brand);
-  border-color: var(--cc-brand);
-}
+.cc-soc svg { width: 16px; height: 16px; color: var(--cc-brand); }
+.cc-soc:hover { background: var(--cc-brand-soft); border-color: var(--cc-brand); }
+
+/* Footer */
+.cc-foot { padding: 30px 0 4px; text-align: center; }
+.cc-foot-line1 { font-size: 12px; font-weight: 600; color: var(--cc-muted); margin-bottom: 3px; }
+.cc-foot-line2 { font-size: 11px; font-weight: 400; color: var(--cc-muted); opacity: .7; }
+
+/* Share menu (computers / devices without a share sheet) */
 .cc-share-overlay {
   position: fixed;
   inset: 0;
@@ -773,26 +854,26 @@ body {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.55);
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   padding: 16px;
 }
 .cc-share-sheet {
   width: 100%;
   max-width: 420px;
-  border-radius: 16px;
-  padding: 16px;
-  background: var(--cc-surface, #161514);
+  border-radius: 24px;
+  padding: 18px;
+  background: var(--cc-surface);
   border: 1px solid var(--cc-line);
   color: var(--cc-text);
 }
-@media (min-width: 560px) {
-  .cc-share-overlay { align-items: center; }
-}
+@media (min-width: 560px) { .cc-share-overlay { align-items: center; } }
 .cc-share-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
   font-size: 15px;
   font-weight: 600;
 }
@@ -800,63 +881,35 @@ body {
   border: none;
   background: transparent;
   color: var(--cc-muted);
-  font-size: 24px;
+  font-size: 26px;
   line-height: 1;
   cursor: pointer;
   padding: 0 4px;
 }
-.cc-share-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
+.cc-share-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .cc-share-opt {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 12px 8px;
-  border-radius: 10px;
+  padding: 13px 8px;
+  border-radius: 14px;
   border: 1px solid var(--cc-line);
-  background: transparent;
+  background: rgba(255, 255, 255, 0.03);
   color: var(--cc-text);
-  font-family: inherit;
   font-size: 13px;
   font-weight: 500;
   text-decoration: none;
   cursor: pointer;
+  transition: border-color .15s, background .15s;
 }
-.cc-share-opt:hover { border-color: var(--cc-brand); }
-.cc-share-copy {
-  background: var(--cc-brand);
-  border-color: var(--cc-brand);
-  color: #fff;
-}
-.cc-foot {
-  border-top: 1px solid var(--cc-line);
-  padding: 14px 24px;
-  text-align: center;
-  font-size: 10px;
-  letter-spacing: .14em;
-  text-transform: uppercase;
-  color: var(--cc-muted);
-}
-.cc-foot-line1 {
-  font-weight: 600;
-  color: var(--cc-text);
-  margin-bottom: 2px;
-}
-.cc-foot-line2 {
-  font-weight: 400;
-  color: var(--cc-muted);
-}
+.cc-share-opt:hover { border-color: var(--cc-brand); background: var(--cc-brand-soft); }
+.cc-share-copy { background: var(--cc-brand); border-color: var(--cc-brand); color: #fff; }
+.cc-share-copy:hover { filter: brightness(1.08); background: var(--cc-brand); }
+
 @media (max-width: 380px) {
-  body { padding: 16px 10px 40px; }
-  .cc-top { padding: 18px 16px 0; }
-  .cc-id { padding: 22px 16px 18px; }
-  .cc-actions { padding: 0 16px 20px; }
-  .cc-label { padding: 14px 16px 6px; }
-  .cc-row { padding: 10px 16px; gap: 10px; }
-  .cc-socials { padding: 12px 16px 18px; }
-  .cc-foot { padding: 12px 16px; }
+  .cc-wrap { padding: 18px 14px 36px; }
+  .cc-name { font-size: 26px; }
+  .cc-quick { gap: 10px; }
+  .cc-act { font-size: 13px; }
 }
 `;
