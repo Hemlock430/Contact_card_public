@@ -1,6 +1,6 @@
 # Contact Card Studio
 
-A minimal, password-protected digital contact-card system built on **Next.js 16 + Node.js 24 + Prisma + PostgreSQL**.
+A minimal, password-protected digital contact-card system built on **Next.js 16 + Node.js 22 + Prisma + PostgreSQL**.
 
 Two sides only:
 
@@ -15,7 +15,7 @@ Two sides only:
 
 | Tool | Version |
 | --- | --- |
-| Node.js | **24+** (declared in `package.json#engines`) |
+| Node.js | **22+** (declared in `package.json#engines`) |
 | npm | 11+ |
 | PostgreSQL | any modern version (14+) |
 
