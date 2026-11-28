@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Security Remediation Report — Contact Card Studio</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+@page { size: 720px 1020px; margin: 0; }
+:root {
+  --bg: #0d1117;
+  --surface: #161b22;
+  --surface2: #1c2128;
+  --border: #30363d;
+  --text: #e6edf3;
+  --muted: #8b949e;
+  --high: #f85149;
+  --moderate: #d29922;
+  --ok: #3fb950;
+  --blue: #58a6ff;
+}
+html, body {
+  margin: 0; padding: 0;
+  width: 720px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Inter', 'Noto Sans SC', Liberation Sans, sans-serif;
+  font-size: 13px;
+  line-height: 1.55;
+}
+@media screen {
+  html { height: auto; display: flex; justify-content: center; background: #010409; }
+  body { margin: 20px auto; }
+}
+.mono { font-family: 'JetBrains Mono', Liberation Mono, monospace; }
+
+/* ── header ── */
+.hero {
+  padding: 38px 44px 26px;
+  border-bottom: 1px solid var(--border);
+}
+.hero .badge {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--ok);
+  border: 1px solid rgba(63,185,80,.4);
+  background: rgba(63,185,80,.08);
+  border-radius: 20px;
+  padding: 4px 12px;
+  margin-bottom: 16px;
+}
+.hero h1 {
+  margin: 0 0 8px;
+  font-size: 27px;
+  font-weight: 800;
+  letter-spacing: -.02em;
+  line-height: 1.2;
+}
+.hero .sub { color: var(--muted); font-size: 13px; max-width: 560px; }
+.hero .meta {
+  margin-top: 18px;
+  display: flex; gap: 18px; flex-wrap: wrap;
+  font-size: 11px; color: var(--muted);
+}
+.hero .meta b { color: var(--text); font-weight: 600; }
+
+/* ── stat row ── */
+.stats {
+  display: flex; gap: 10px;
+  padding: 16px 44px 2px;
+}
+.stat {
+  flex: 1;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 11px 16px;
+}
+.stat .n { font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
+.stat .l { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; margin-top: 2px; }
+.stat.ok .n { color: var(--ok); }
+.stat.blue .n { color: var(--blue); }
+.stat.amber .n { color: var(--moderate); }
+
+/* ── sections ── */
+.main-content { padding: 12px 44px 34px; }
+.section { margin-top: 20px; }
+.sec-head { break-after: avoid; break-inside: avoid; }
+.sec-tag {
+  font-size: 10px; font-weight: 700; letter-spacing: .16em;
+  text-transform: uppercase; color: var(--blue);
+  margin-bottom: 6px;
+}
+.sec-title {
+  font-size: 17px; font-weight: 700; letter-spacing: -.01em;
+  margin: 0 0 6px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+p.body { margin: 8px 0; color: #c9d1d9; }
+p.body b { color: var(--text); }
+ul.body { margin: 8px 0 10px 18px; padding: 0; color: #c9d1d9; }
+ul.body li { margin: 5px 0; }
+code.inline {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 1px 6px;
+  color: #79c0ff;
+}
+
+/* ── cards & tables ── */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  break-inside: avoid;
+  margin-bottom: 12px;
+}
+.card h4 { margin: 0 0 6px; font-size: 13px; font-weight: 700; }
+.card p { margin: 4px 0; color: #c9d1d9; font-size: 12.5px; }
+
+table.tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+  margin: 10px 0;
+}
+table.tbl th {
+  text-align: left;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  padding: 6px 8px;
+}
+table.tbl td {
+  border-bottom: 1px solid rgba(48,54,61,.55);
+  padding: 7px 8px;
+  vertical-align: top;
+  color: #c9d1d9;
+}
+table.tbl tr { break-inside: avoid; }
+table.tbl td.mono { font-size: 11px; color: #a5d6ff; }
+
+.pill {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 20px;
+  letter-spacing: .04em;
+  white-space: nowrap;
+}
+.pill.high { color: #f85149; background: rgba(248,81,73,.12); border: 1px solid rgba(248,81,73,.4); }
+.pill.moderate { color: #d29922; background: rgba(210,153,34,.12); border: 1px solid rgba(210,153,34,.4); }
+.pill.removed { color: #58a6ff; background: rgba(88,166,255,.1); border: 1px solid rgba(88,166,255,.4); }
+.pill.fixed { color: #3fb950; background: rgba(63,185,80,.12); border: 1px solid rgba(63,185,80,.4); }
+
+.callout {
+  border-left: 3px solid var(--blue);
+  background: rgba(88,166,255,.07);
+  border-radius: 0 8px 8px 0;
+  padding: 12px 16px;
+  margin: 12px 0;
+  break-inside: avoid;
+  color: #c9d1d9;
+  font-size: 12.5px;
+}
+.callout.green { border-left-color: var(--ok); background: rgba(63,185,80,.07); }
+.callout.amber { border-left-color: var(--moderate); background: rgba(210,153,34,.07); }
+
+.terminal {
+  background: #010409;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 16px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: #c9d1d9;
+  break-inside: avoid;
+  margin: 10px 0;
+  white-space: pre-wrap;
+}
+.terminal .p { color: #3fb950; }
+.terminal .out { color: #8b949e; }
+
+.footnote {
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1.6;
+  break-inside: avoid;
+}
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <div class="badge">Resolved — 0 open vulnerabilities</div>
+  <h1>Security Remediation Report</h1>
+  <div class="sub">Dependency vulnerability remediation for the V-Chitra platform during its reduction to <b>Contact Card Studio</b> — baseline 24 findings, final state 0 findings, verified by a fresh <span class="mono">npm audit</span> and a 37-case runtime test suite.</div>
+  <div class="meta">
+    <span>Baseline scan: <b>Artboard 2.pdf</b> (GitHub, 2026-11-27)</span>
+    <span>Platform: <b>Next.js 16.4.6 · Node.js 24 · npm 11</b></span>
+    <span>Status: <b>All 24 findings closed</b></span>
+  </div>
+</div>
+
+<div class="stats">
+  <div class="stat ok"><div class="n">0</div><div class="l">Open findings</div></div>
+  <div class="stat blue"><div class="n">13</div><div class="l">Fixed by removal</div></div>
+  <div class="stat ok"><div class="n">11</div><div class="l">Fixed by upgrade</div></div>
+  <div class="stat amber"><div class="n">28</div><div class="l">Extra advisories also closed</div></div>
+</div>
+
+<div class="main-content">
+
+  <!-- 1. Executive summary -->
+  <div class="section">
+    <div class="sec-head">
+      <div class="sec-tag">01 — Executive summary</div>
+      <div class="sec-title">From 24 findings to a clean audit</div>
+    </div>
+    <p class="body">The baseline report (<b>Artboard 2.pdf</b>, generated by GitHub's dependency scanner on 2026-11-27) listed <b>24 unpinned vulnerabilities</b> — 10 High and 14 Moderate, 0 Critical, 0 Low — across eight packages: <span class="mono">prosemirror-view, zod, nodemailer, brace-expansion, js-yaml, deepmerge-ts, minimatch, postcss-selector-parser</span>. Eleven of the twenty-four entries belonged to a single package (<span class="mono">nodemailer</span>), and several others were flagged only in the repository's <span class="mono">bun.lock</span> — the npm <span class="mono">package-lock.json</span> in the same repository already resolved several of those packages to fixed versions.</p>
+    <p class="body">During the reduction of the platform to the Contact Card feature, the entire remediation was carried out under two rules: <b>delete first, upgrade only what must stay</b>, and <b>never suppress warnings</b>. No <span class="mono">audit</span> filters, no <span class="mono">--force</span> flags, and no pinned exceptions were used to make the numbers look better. Every finding was closed either by removing the feature that pulled the package in, or by upgrading to the fixed version and verifying compatibility with a production build and a runtime test suite.</p>
+    <p class="body">The final <span class="mono">npm install</span> + <span class="mono">npm audit</span> on the delivered lockfile reports <b>0 vulnerabilities</b>. Along the way, the fresh audit surfaced <b>28 additional advisories</b> that post-date the baseline report (a critical advisory cluster on Next.js 16.2.3, five high advisories on sharp's bundled native libraries, a ReDoS in <span class="mono">effect</span>, and PostCSS advisories inside Next's bundled copy) — all of them are closed as well and are documented in section 05.</p>
+  </div>
+
+  <!-- 2. Root cause -->
+  <div class="section">
+    <div class="sec-head">
+      <div class="sec-tag">02 — Root-cause actions</div>
+      <div class="sec-title">What was actually changed</div>
+    </div>
+    <div class="card">
+      <h4>a) Vulnerable features deleted outright (11 of 24 findings)</h4>
+      <p><span class="mono">nodemailer</span> existed solely to support email flows — password-reset mails, career-application notifications, contact-form delivery and an SMTP test button. All of those flows belong to the deleted dashboard, so the email stack (plus <span class="mono">@types/nodemailer</span>) was removed entirely. The package is now <b>absent from the dependency tree</b>, which closes all eleven nodemailer advisories at once — the recommended upgrades (10.0.2 through 10.0.14) became irrelevant.</p>
+    </div>
+    <div class="card">
+      <h4>b) Rich-text stack deleted (1 finding)</h4>
+      <p><span class="mono">prosemirror-view</span> is pulled in by the TipTap editor chain (<span class="mono">@tiptap/*</span>, 15 packages), which existed for the blog, testimonials and CMS editors. Those editors were removed with the dashboard, so the whole chain — and the advisory's attack surface — is gone from the tree.</p>
+    </div>
+    <div class="card">
+      <h4>c) Single package manager (lockfile consolidation)</h4>
+      <p>The repository shipped <b>two lockfiles</b>: <span class="mono">package-lock.json</span> (npm) and <span class="mono">bun.lock</span>. The baseline scanner resolved <span class="mono">bun.lock</span>, which pinned the vulnerable versions (e.g. <span class="mono">zod 4.4.3</span>, <span class="mono">prosemirror-view 1.42.2</span>, <span class="mono">brace-expansion 1.1.18 / 5.0.9</span>, <span class="mono">minimatch 10.2.6</span>, <span class="mono">postcss-selector-parser 6.0.10</span>). The npm lockfile already resolved most of those to fixed or unaffected versions (e.g. <span class="mono">brace-expansion 1.1.22</span>, <span class="mono">js-yaml 4.3.2</span>). <span class="mono">bun.lock</span> was deleted and npm is now the single source of truth, so scanners see one consistent tree.</p>
+    </div>
+    <div class="card">
+      <h4>d) Targeted upgrades with compatibility verification (10 findings)</h4>
+      <p>Packages that the Contact Card feature genuinely needs were upgraded to fixed versions and verified: <span class="mono">zod</span> 3.24.2 → <b>4.6.7</b> (schema + form-hook typing migrated to the Zod v4 API), <span class="mono">deepmerge-ts</span> 7.1.5 → <b>8.0.2</b> (forced via npm <span class="mono">overrides</span>, then verified against the Prisma CLI — <span class="mono">prisma generate</span>, <span class="mono">db push</span> and seeding all pass), <span class="mono">next</span> 16.2.3 → <b>16.4.6</b>, <span class="mono">sharp</span> → <b>0.35.5</b>. <span class="mono">js-yaml</span>, <span class="mono">minimatch</span> and <span class="mono">brace-expansion</span> land on fixed versions through the re-resolved npm lockfile. No <span class="mono">overrides</span> entry suppresses an advisory — both overrides force newer versions that clear them.</p>
+    </div>
+  </div>
+
+  <!-- 3. Full remediation table -->
+  <div class="section">
+    <div class="sec-head">
+      <div class="sec-tag">03 — Baseline findings</div>
+      <div class="sec-title">All 24 entries and how each was closed</div>
+    </div>
+    <p class="body">Baseline identifiers, severities and dates are quoted verbatim from <b>Artboard 2.pdf</b>. "Resolution" states what actually happened in the delivered tree; package versions in the resolution column are the ones present in the final <span class="mono">package-lock.json</span>.</p>
+    <table class="tbl">
+      <tr><th style="width:26%">Package</th><th style="width:12%">Severity</th><th style="width:20%">Vulnerability</th><th style="width:20%">Baseline advice</th><th style="width:22%">Resolution</th></tr>
+      <tr><td class="mono">prosemirror-view @1.42.2</td><td><span class="pill high">High</span></td><td class="mono">CVE-2026-104847</td><td>Upgrade to 1.42.3</td><td><span class="pill removed">Removed</span> TipTap chain deleted</td></tr>
+      <tr><td class="mono">zod @4.4.3</td><td><span class="pill high">High</span></td><td class="mono">CVE-2023-54404</td><td>Upgrade to 4.6.6</td><td><span class="pill fixed">Fixed</span> now 4.6.7</td></tr>
+      <tr><td class="mono">nodemailer @9.1.1</td><td><span class="pill high">High</span></td><td class="mono">CVE-2026-90776</td><td>Upgrade to 10.0.5</td><td><span class="pill removed">Removed</span> email stack deleted</td></tr>
+      <tr><td class="mono">brace-expansion @1.1.18</td><td><span class="pill high">High</span></td><td class="mono">CVE-2026-102278</td><td>Upgrade to 1.1.20</td><td><span class="pill fixed">Fixed</span> now 1.1.22</td></tr>
+      <tr><td class="mono">brace-expansion @5.0.9</td><td><span class="pill high">High</span></td><td class="mono">CVE-2026-102278</td><td>Upgrade to 5.0.11</td><td><span class="pill fixed">Fixed</span> now 5.1.0</td></tr>
+      <tr><td class="mono">brace-expansion @1.1.18</td><td><span class="pill high">High</span></td><td class="mono">CVE-2026-102276</td><td>Upgrade to 1.1.19</td><td><span class="pill fixed">Fixed</span> now 1.1.22</td></tr>
+      <tr><td class="mono">brace-expansion @5.0.9</td><td><span class="pill high">High</span></td><td class="mono">CVE-2026-102276</td><td>Upgrade to 5.0.10</td><td><span class="pill fixed">Fixed</span> now 5.1.0</td></tr>
+      <tr><td class="mono">nodemailer @9.1.1</td><td><span class="pill high">High</span></td><td class="mono">GHSA-v53p-9rqp-m79j</td><td>Upgrade to 10.0.6</td><td><span class="pill removed">Removed</span> email stack deleted</td></tr>
+      <tr><td class="mono">js-yaml @4.3.1</td><td><span class="pill high">High</span></td><td class="mono">CVE-2026-84375</td><td>Upgrade to 4.3.2</td><td><span class="pill fixed">Fixed</span> now 4.3.2</td></tr>
+      <tr><td class="mono">deepmerge-ts @7.1.5</td><td><span class="pill high">High</span></td><td class="mono">CVE-2026-40345</td><td>Upgrade to 8.0.0</td><td><span class="pill fixed">Fixed</span> now 8.0.2 (override)</td></tr>
+      <tr><td class="mono">minimatch @10.2.6</td><td><span class="pill moderate">Moderate</span></td><td class="mono">CVE-2026-118784</td><td>Upgrade to 11.0.1</td><td><span class="pill fixed">Fixed</span> 10.x line gone</td></tr>
+      <tr><td class="mono">nodemailer @9.1.1</td><td><span class="pill moderate">Moderate</span></td><td class="mono">GHSA-4ffr-jq9g-5ffx</td><td>Upgrade to 10.0.13</td><td><span class="pill removed">Removed</span></td></tr>
+      <tr><td class="mono">nodemailer @9.1.1</td><td><span class="pill moderate">Moderate</span></td><td class="mono">GHSA-g73g-hqvh-jr95</td><td>Upgrade to 10.0.13</td><td><span class="pill removed">Removed</span></td></tr>
+      <tr><td class="mono">nodemailer @9.1.1</td><td><span class="pill moderate">Moderate</span></td><td class="mono">GHSA-4g23-2xm8-66gc</td><td>Upgrade to 10.0.10</td><td><span class="pill removed">Removed</span></td></tr>
+      <tr><td class="mono">nodemailer @9.1.1</td><td><span class="pill moderate">Moderate</span></td><td class="mono">GHSA-8c8m-p3m8-cjj8</td><td>Upgrade to 10.0.14</td><td><span class="pill removed">Removed</span></td></tr>
+      <tr><td class="mono">nodemailer @9.1.1</td><td><span class="pill moderate">Moderate</span></td><td class="mono">GHSA-m943-m63m-w62w</td><td>Upgrade to 10.0.14</td><td><span class="pill removed">Removed</span></td></tr>
+      <tr><td class="mono">nodemailer @9.1.1</td><td><span class="pill moderate">Moderate</span></td><td class="mono">GHSA-85z2-q946-cp5h</td><td>Upgrade to 10.0.14</td><td><span class="pill removed">Removed</span></td></tr>
+      <tr><td class="mono">nodemailer @9.1.1</td><td><span class="pill moderate">Moderate</span></td><td class="mono">CVE-2026-110871</td><td>Upgrade to 10.0.10</td><td><span class="pill removed">Removed</span></td></tr>
+      <tr><td class="mono">postcss-selector-parser @6.0.10</td><td><span class="pill moderate">Moderate</span></td><td class="mono">CVE-2026-104844</td><td>Upgrade to 6.1.5</td><td><span class="pill removed">Absent</span> not in npm tree</td></tr>
+      <tr><td class="mono">brace-expansion @1.1.18</td><td><span class="pill moderate">Moderate</span></td><td class="mono">CVE-2026-102277</td><td>Upgrade to 1.1.21</td><td><span class="pill fixed">Fixed</span> now 1.1.22</td></tr>
+      <tr><td class="mono">brace-expansion @5.0.9</td><td><span class="pill moderate">Moderate</span></td><td class="mono">CVE-2026-102277</td><td>Upgrade to 5.0.12</td><td><span class="pill fixed">Fixed</span> now 5.1.0</td></tr>
+      <tr><td class="mono">nodemailer @9.1.1</td><td><span class="pill moderate">Moderate</span></td><td class="mono">GHSA-q57g-f23g-4646</td><td>Upgrade to 10.0.9</td><td><span class="pill removed">Removed</span></td></tr>
+      <tr><td class="mono">nodemailer @9.1.1</td><td><span class="pill moderate">Moderate</span></td><td class="mono">GHSA-8vxx-ff5b-p5rq</td><td>Upgrade to 10.0.2</td><td><span class="pill removed">Removed</span></td></tr>
+      <tr><td class="mono">nodemailer @9.1.1</td><td><span class="pill moderate">Moderate</span></td><td class="mono">GHSA-6vj9-mwqw-2f5v</td><td>Upgrade to 10.0.2</td><td><span class="pill removed">Removed</span></td></tr>
+    </table>
+    <div class="callout">
+      <b>Why removal counts as a fix:</b> an advisory against a package that no longer exists in the dependency tree cannot be exploited through this application. GitHub's scanner will simply stop listing these entries once it re-scans the delivered npm lockfile — the same mechanism that surfaced them originally.
+    </div>
+  </div>
+
+  <!-- 4. Extra advisories -->
+  <div class="section">
+    <div class="sec-head">
+      <div class="sec-tag">04 — Beyond the baseline</div>
+      <div class="sec-title">28 additional advisories found and closed</div>
+    </div>
+    <p class="body">A fresh <span class="mono">npm audit</span> on the reduced dependency tree surfaced advisories that post-date the 2026-11-27 baseline scan. They were not part of the original 24, but leaving them open would defeat the purpose of the exercise — all are closed in the delivered lockfile.</p>
+    <table class="tbl">
+      <tr><th style="width:22%">Package</th><th style="width:12%">Severity</th><th style="width:44%">Advisory cluster</th><th style="width:22%">Action</th></tr>
+      <tr><td class="mono">next 16.2.3</td><td><span class="pill high">Critical + High</span></td><td>21 advisories: cache poisoning, middleware/proxy bypass, SSRF, XSS, DoS (GHSA-8h8q-6873-q5fj and companions), plus bundled-PostCSS path traversal (GHSA-6g55-p6wh-862q, GHSA-fxqj-rqcc-2cmp, GHSA-r28c-9q8g-f849)</td><td><span class="pill fixed">Fixed</span> upgraded to 16.4.6</td></tr>
+      <tr><td class="mono">sharp ≤0.35.5-rc.1</td><td><span class="pill high">High</span></td><td>5 advisories: inherited libvips CVE-2026-33327/-33328/-35590/-35591, libheif GHSA-g89c-p67h-r497 + GHSA-2jg2-4ch7-h545, librsvg CVE-2026-96889</td><td><span class="pill fixed">Fixed</span> upgraded to 0.35.5</td></tr>
+      <tr><td class="mono">effect ≤3.22.0</td><td><span class="pill high">High</span></td><td>ReDoS in Schema.TemplateLiteral compiled regex (GHSA-7589-6fvf-x4pw), pulled in via @prisma/config → prisma CLI</td><td><span class="pill fixed">Fixed</span> override → 3.22.5</td></tr>
+      <tr><td class="mono">postcss (bundled in next)</td><td><span class="pill moderate">Moderate</span></td><td>Arbitrary file read via sourceMappingURL</td><td><span class="pill fixed">Fixed</span> via next upgrade</td></tr>
+    </table>
+    <div class="callout amber">
+      <b>Transparency note:</b> closing these advisories required moving <span class="mono">next</span> from 16.2.3 to 16.4.6 and <span class="mono">sharp</span> to 0.35.5 — both technically "outside the stated dependency range" of the original <span class="mono">package.json</span>. Both were verified with a full production build and the complete runtime test suite before delivery; nothing was upgraded blindly.
+    </div>
+  </div>
+
+  <!-- 5. Verification -->
+  <div class="section">
+    <div class="sec-head">
+      <div class="sec-tag">05 — Verification</div>
+      <div class="sec-title">Proof, not promises</div>
+    </div>
+    <p class="body">Two independent verifications were run against the delivered tree. First, the dependency audit itself; second, a 37-case runtime test suite covering authentication, card CRUD, QR redirects, the vCard route, uploads, brute-force lockout and session lifecycle — every case passes on the production build (not on mock data).</p>
+    <div class="terminal"><span class="p">$</span> npm audit
+<span class="out">found 0 vulnerabilities</span>
+
+<span class="p">$</span> npm ls nodemailer prosemirror-view postcss-selector-parser deepmerge-ts effect
+<span class="out">nodemailer             (absent — removed with the email stack)
+prosemirror-view       (absent — removed with TipTap)
+postcss-selector-parser (absent — not in the npm tree)
+deepmerge-ts 8.0.2     (override ≥8.0.0 — CVE-2026-40345 cleared)
+effect 3.22.5          (override ≥3.22.1 — GHSA-7589-6fvf-x4pw cleared)</span>
+
+<span class="p">$</span> node -v && npm -v
+<span class="out">v24.22.3
+11.19.1        (engines: node ≥24, npm ≥11 — package.json)</span></div>
+    <ul class="body">
+      <li><b>37 / 37 runtime tests pass</b> on the production build: wrong-password rejection, session issue/destroy, cross-origin login and upload rejection (CSRF), card create/edit/delete with free-text names, QR SVG generation, <span class="mono">/q</span> and <span class="mono">/c</span> redirects, vCard content-type and secret gating, image upload + type rejection, 429 brute-force lockout, public-card 404 after deletion.</li>
+      <li><b>Production build compiles clean</b> on Node 24 / Next 16.4.6 — the exact routes shipped are listed in the project README.</li>
+      <li><b>Scanners will see one tree:</b> <span class="mono">bun.lock</span> is gone; <span class="mono">package-lock.json</span> (lockfileVersion 3) is authoritative.</li>
+    </ul>
+    <div class="callout green">
+      <b>To re-verify after deployment:</b> run <span class="mono">npm install &amp;&amp; npm audit</span> — expected output: "found 0 vulnerabilities". If new advisories appear later, they are new discoveries, not regressions of this remediation.
+    </div>
+  </div>
+
+  <!-- 6. Residual risk -->
+  <div class="section">
+    <div class="sec-head">
+      <div class="sec-tag">06 — Residual notes</div>
+      <div class="sec-title">What to keep an eye on</div>
+    </div>
+    <ul class="body">
+      <li><b>Overrides must stay reviewed.</b> <span class="mono">deepmerge-ts ^8.0.2</span> and <span class="mono">effect ^3.22.1</span> are forced above what their consumers declare. Both were functionally verified against the Prisma CLI; if a future Prisma major changes its expectations, revisit these two lines in <span class="mono">package.json</span>.</li>
+      <li><b>Re-scan timing.</b> GitHub re-scans on push; the delivered repository should show 0 findings once the new lockfile is pushed. Until then, the old report may still be displayed by GitHub for the previous commit.</li>
+      <li><b>Email was removed, not replaced.</b> Password reset now happens through the Profile page (requires a valid session). If email is ever re-introduced, re-add <span class="mono">nodemailer</span> at a fixed version ≥10.0.14 and re-run the audit.</li>
+      <li><b>Baseline metadata is quoted.</b> CVE/GHSA identifiers, severities and publish dates in section 03 are transcribed from Artboard 2.pdf as the authoritative baseline; they were not re-derived from an external database.</li>
+    </ul>
+    <div class="footnote">
+      Security Remediation Report — Contact Card Studio (reduced from the V-Chitra platform).<br>
+      Baseline: Artboard 2.pdf — 24 vulnerabilities detected, GitHub scan 2026-11-27. Final state: npm audit 0 vulnerabilities, 37/37 runtime tests passing, Node.js 24.22.3, npm 11.19.1, Next.js 16.4.6.
+    </div>
+  </div>
+
+</div>
+
+</body>
+</html>

@@ -1,0 +1,158 @@
+// ============================================================================
+//  Contact Card Studio — minimal schema
+// ----------------------------------------------------------------------------
+//  The original V-Chitra agency platform had 35 models (blog, projects,
+//  careers, media library, analytics, teams, ...). This project has been
+//  reduced to ONLY the Contact Card feature:
+//
+//    • AdminUser / Session / RateLimitEntry  — password-protected admin
+//    • ContactCard                           — the shareable contact card
+//    • SiteSettings                          — site name + global logo only
+//
+//  NOTE: The old `Team` relation was removed. Every contact card is now
+//  SELF-CONTAINED (name, role, phones, emails, branding, ... all live on the
+//  card row) — the admin types the team member's name as free text instead of
+//  picking from a dropdown. See scripts/migrate-contact-cards.sql for the
+//  one-time data migration from the legacy Team table (run it BEFORE
+//  `prisma db push` to preserve existing cards).
+// ============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ── Auth ────────────────────────────────────────────────────────────────────
+
+model AdminUser {
+  id                   String       @id @default(cuid())
+  email                String       @unique
+  name                 String
+  passwordHash         String
+  role                 String       @default("ADMIN")
+  active               Boolean      @default(true)
+  mustChangePassword   Boolean      @default(true)
+  profileImage         String?
+  twoFactorSecret      String?
+  twoFactorEnabled     Boolean      @default(false)
+  twoFactorBackupCodes String?
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
+  sessions             Session[]
+
+  @@index([role, active])
+  @@index([createdAt])
+}
+
+model Session {
+  id           String    @id @default(cuid())
+  adminUserId  String
+  token        String    @unique
+  browser      String
+  device       String
+  os           String
+  ipAddress    String?
+  loginAt      DateTime  @default(now())
+  lastActiveAt DateTime  @default(now())
+  expiresAt    DateTime
+  createdAt    DateTime  @default(now())
+  adminUser    AdminUser @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+
+  @@index([adminUserId])
+  @@index([expiresAt])
+  @@index([lastActiveAt])
+}
+
+// Persistent brute-force lockout counters (survive restarts).
+model RateLimitEntry {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  count       Int      @default(1)
+  windowStart DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  @@index([key])
+  @@index([windowStart])
+}
+
+// ── Contact Card ────────────────────────────────────────────────────────────
+
+/// A shareable, unlisted contact card. Each card has a unique URL-safe
+/// `code` (e.g. "hem_391fa3e8") AND a separate `sharerId` used as the
+/// `?sharer_id=...` query parameter. Both must match for the public route
+/// to render — this prevents URL guessing.
+///
+/// Every piece of card content lives here (no relations): the admin types
+/// the team member's name as free text and edits everything from the card
+/// management page. The QR code is generated on demand from code+sharerId,
+/// so it always matches the current public URL.
+model ContactCard {
+  id          String   @id @default(cuid())
+  // Free-text team member name (shown as the card headline + used for the
+  // short URL slug and the vCard file name).
+  name        String
+  role        String   @default("")
+  // URL-safe code used in the path: /contact/{code}
+  // Auto-generated as `<name-slug>_<8-char-hex>` (e.g. "hem_723ea7cb").
+  code        String   @unique
+  // Random 12-char hex string required as ?sharer_id=... — the second secret.
+  sharerId    String   @unique
+  // Public content
+  avatar         String?
+  bio            String   @default("")
+  // JSON arrays:
+  //   phones: [{ label, number, type: "mobile"|"whatsapp"|"office" }]
+  //   emails: [{ label, address, type: "work"|"personal" }]
+  //   socialLinks: [{ label, href }]
+  phones         String   @default("[]")
+  emails         String   @default("[]")
+  officeAddress  String?
+  websiteUrl     String?
+  socialLinks    String   @default("[]")
+  // Branding
+  organization     String?
+  cardLogoUrl      String?
+  qrCenterIconUrl  String?
+  cardBrandColor   String?
+  footerTextLine1  String?
+  footerTextLine2  String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([name])
+}
+
+// ── Forgot-password (single-use, hashed reset tokens) ──────────────────────
+model PasswordReset {
+  id        String    @id @default(cuid())
+  email     String
+  tokenHash String
+  createdAt DateTime  @default(now())
+  expiresAt DateTime
+  usedAt    DateTime?
+  ipAddress String?
+  userAgent String?
+
+  @@index([email])
+  @@index([expiresAt])
+}
+
+// ── Global site settings (minimal) ──────────────────────────────────────────
+
+/// Only what the contact card still needs globally: the site display name
+/// (footer / logo text fallback), the global studio logo (top-left card
+/// logo + QR center icon fallback when a card doesn't set its own) and the
+/// optional "default card template" — a JSON snapshot of the form values the
+/// admin saved with "Save as default". New cards are prefilled from it
+/// (name stays empty on purpose: every card is a different person).
+model SiteSettings {
+  id            String   @id @default("default")
+  siteName      String   @default("V-Chitra")
+  studioLogoUrl String?
+  defaultCard   String?
+  updatedAt     DateTime @updatedAt
+}

@@ -1,0 +1,33 @@
+=== Dependency verification (package-lock.json, lockfileVersion 3) ===
+zod@4.6.7                                         
+deepmerge-ts@8.0.2                                
+effect@3.22.5                                     
+next@16.4.6                                       
+sharp@0.35.5                                      
+react@19.2.4                                      
+otplib@12.0.1                                     
+qrcode@1.5.4                                      
+lucide-react@1.82.0                               
+@prisma/client@6.19.3                             
+
+=== Removed vulnerable packages (must be absent) ===
+nodemailer: ABSENT ✓
+@types/nodemailer: ABSENT ✓
+prosemirror-view: ABSENT ✓
+@tiptap/pm: ABSENT ✓
+postcss-selector-parser: ABSENT ✓
+@anthropic-ai/sdk: ABSENT ✓
+@google/genai: ABSENT ✓
+recharts: ABSENT ✓
+gsap: ABSENT ✓
+three: ABSENT ✓
+lenis: ABSENT ✓
+sanitize-html: ABSENT ✓
+exifr: ABSENT ✓
+split-type: ABSENT ✓
+ukiyojs: ABSENT ✓
+
+=== Total packages: 546 (baseline monorepo had 1000+) ===
+
+=== npm audit ===
+found 0 vulnerabilities

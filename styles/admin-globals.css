@@ -1,0 +1,230 @@
+@layer theme, base, vchitra, components, utilities;
+@import "tailwindcss";
+
+@source "../app/(admin)";
+@source "../components/admin";
+@source "../components/ui";
+
+/* ============================================================================
+   V-Chitra Admin Panel — Global Styles
+   Scoped to .vchitra-admin and .admin-root to prevent public-site leakage.
+   All admin components use Inter (loaded via next/font) + Tailwind utilities.
+   ========================================================================== */
+
+/* Public CSS leak-through guard — reset V-Chitra's template styles */
+.vchitra-admin,
+.vchitra-admin * {
+  letter-spacing: normal;
+  text-transform: none;
+  font-feature-settings: normal;
+  font-variant: normal;
+}
+.vchitra-admin h1, .vchitra-admin h2, .vchitra-admin h3, .vchitra-admin h4,
+.vchitra-admin h5, .vchitra-admin h6 {
+  letter-spacing: normal;
+  text-transform: none;
+  /* Reset font-family so public-site typography overrides (BentonSans
+     Comp Black, Impact, etc. from styles/template.css) don't leak into
+     the admin panel. Admin headings use Inter (loaded via next/font).
+      — Removed !important because public heading rules are now inside
+     @layer vchitra (lower priority than Tailwind's utilities layer).
+     The admin-globals.css rules are UNLAYERED (higher priority than any
+     layered rule), so they naturally win without needing !important. */
+  font-family: var(--font-inter), Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.vchitra-admin body, .vchitra-admin p, .vchitra-admin span, .vchitra-admin a,
+.vchitra-admin button, .vchitra-admin input, .vchitra-admin textarea,
+.vchitra-admin select, .vchitra-admin label {
+  font-family: var(--font-inter), Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.vchitra-admin a { color: inherit; text-decoration: none; }
+.vchitra-admin ul, .vchitra-admin ol { list-style: revert; }
+/* Prevent styles/template.css (@layer vchitra) bare `p, li, dd, blockquote`
+   typography (`font-size: var(--vchitra-body-size)` / 1.6rem) from overriding
+   parent `text-[...]` sizing on admin text while keeping Tailwind @layer
+   utilities higher priority. */
+@layer vchitra {
+  .admin-root p,
+  .admin-root li,
+  .admin-root dd,
+  .admin-root blockquote,
+  .vchitra-admin p,
+  .vchitra-admin li,
+  .vchitra-admin dd,
+  .vchitra-admin blockquote {
+    font-family: var(--font-inter), Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-weight: inherit;
+    font-size: inherit;
+    line-height: inherit;
+    letter-spacing: normal;
+    text-transform: none;
+  }
+
+  /* Neutralize public hero max-width constraints (18ch–28ch) on admin headings */
+  .admin-root h1,
+  .vchitra-admin h1 {
+    max-width: none;
+  }
+
+  /* Neutralize public/css/main.css (@layer vchitra) global `form input` / `form textarea`
+     rules (height: 5.8rem / 81px, line-height: 5.8rem, font-size: 2rem, textarea height: 23rem)
+     when inputs live inside admin <form> elements, while keeping @layer utilities higher priority. */
+  .admin-root form input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  .admin-root form textarea,
+  .vchitra-admin form input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  .vchitra-admin form textarea {
+    height: auto;
+    line-height: 1.5;
+    font-family: var(--font-inter), Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 14px;
+    color: var(--admin-text-color, #0F172A);
+  }
+
+  .admin-root form input:is([type="checkbox"], [type="radio"]),
+  .vchitra-admin form input:is([type="checkbox"], [type="radio"]) {
+    display: inline-block;
+    width: auto;
+    height: auto;
+    line-height: normal;
+    padding: 0;
+  }
+}
+/* — removed `.vchitra-admin img { border-radius: 0; }` which was
+   forcing ALL admin images to be square, overriding Tailwind's rounded-full
+   class on profile avatars. The admin now respects border-radius utility
+   classes on images. */
+.vchitra-admin img { filter: none; }
+
+@theme {
+  --color-background: var(--brand-background, #0a0a0f);
+  --color-foreground: var(--brand-text, #ededed);
+  --color-neon: var(--brand-primary, #ff2d55);
+  --color-cyber: var(--brand-accent, #00d4aa);
+  --color-blaze: var(--brand-blaze, #ff6b35);
+  --color-electric: var(--brand-secondary, #7c3aed);
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+:root {
+  --font-display: var(--brand-font-display, "Poppins"), "Helvetica Neue", Arial, sans-serif;
+  --color-white: var(--brand-text, #ededed);
+  --color-gray-100: color-mix(in srgb, var(--brand-text, #ededed) 92%, transparent);
+  --color-gray-200: color-mix(in srgb, var(--brand-text, #ededed) 88%, transparent);
+  --color-gray-300: color-mix(in srgb, var(--brand-text, #ededed) 82%, transparent);
+  --color-gray-400: color-mix(in srgb, var(--brand-text, #ededed) 70%, transparent);
+  --color-gray-500: color-mix(in srgb, var(--brand-text, #ededed) 55%, transparent);
+  --color-gray-600: color-mix(in srgb, var(--brand-text, #ededed) 45%, transparent);
+}
+.admin-root {
+  --color-white: #ffffff;
+  --color-gray-100: #f3f4f6;
+  --color-gray-200: #e5e7eb;
+  --color-gray-300: #d1d5db;
+  --color-gray-400: #9ca3af;
+  --color-gray-500: #6b7280;
+  --color-gray-600: #4b5563;
+}
+.vchitra-admin body, .vchitra-admin {
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-body);
+  overflow-x: hidden;
+}
+
+/* Gradient text */
+.text-gradient {
+  background: var(--text-gradient);
+  background-size: 300% 300%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  opacity: var(--text-gradient-opacity, 1);
+  animation: text-gradient-shift 6s ease-in-out infinite;
+}
+@keyframes text-gradient-shift { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+@keyframes card-glow-shift { 0%, 100% { opacity: 1; } }
+@keyframes border-trim-travel { 0%, 100% { background-position: 0% 0%; } }
+
+/* Layout helpers */
+.clip-diagonal { clip-path: polygon(0 0, 100% 5%, 100% 100%, 0 95%); }
+.clip-diagonal-reverse { clip-path: polygon(0 5%, 100% 0, 100% 95%, 0 100%); }
+.split-grid { display: grid; grid-template-columns: 1fr 1fr; }
+@keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@utility animate-marquee { animation: marquee var(--duration, 30s) linear infinite; }
+html { scroll-behavior: smooth; }
+:focus-visible { outline: 2px solid color-mix(in srgb, var(--brand-primary, #ff2d55) 60%, transparent); outline-offset: 2px; border-radius: 4px; }
+::selection { background: color-mix(in srgb, var(--brand-primary, #ff2d55) 30%, transparent); color: white; }
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--brand-background, #0a0a0f); }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--brand-primary, #ff2d55) 30%, transparent); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--brand-primary, #ff2d55) 50%, transparent); }
+
+.p-test-ms, .p-test-ms *, .p-test-ms h1, .p-test-ms h2, .p-test-ms h3, .p-test-ms h4, .p-test-ms .heading, .p-test-ms .font-display {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
+}
+
+/* ============================================================================
+   Admin panel — spacing + typography refinements
+   ========================================================================== */
+.admin-root .admin-page-content > * + * { margin-top: 1.25rem; }
+@media (min-width: 768px) { .admin-root .admin-page-content > * + * { margin-top: 1.5rem; } }
+.admin-root [class*="grid-cols-2"] { gap: 1rem; }
+@media (min-width: 768px) { .admin-root [class*="grid-cols-2"] { gap: 1.5rem; } }
+@media (min-width: 1024px) { .admin-root [class*="grid-cols-2"] { gap: 1.75rem; } }
+.admin-root [class*="space-y-4"] > * + * { margin-top: 1.25rem; }
+.admin-root .text-2xl.font-bold { font-size: 1.625rem; line-height: 1.1; }
+.admin-root [class*="space-y-0"] > * { border-radius: var(--admin-radius-md); }
+.admin-root .flex.flex-col.items-center.justify-center { padding-top: 4rem; padding-bottom: 4rem; }
+.admin-root .fixed.bottom-5 { bottom: 1.5rem; }
+.admin-root .admin-modal-footer, .admin-root [class*="admin-modal"] footer, .admin-root [role="dialog"] footer { display: flex; justify-content: flex-end; gap: 0.5rem; flex-wrap: wrap; }
+
+/* ============================================================================
+   Admin panel — premium design refinements ()
+   ========================================================================== */
+
+/* Sidebar — subtle gradient, smooth hover, clean active state */
+.admin-root aside {
+  background: linear-gradient(180deg, #ffffff 0%, #fafbfc 100%);
+}
+.admin-root aside nav a {
+  border-radius: var(--admin-radius-md, 8px);
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+/* Cards — consistent hover shadow + border transition */
+.admin-root .rounded-xl.border {
+  transition: box-shadow 200ms ease, border-color 200ms ease;
+}
+.admin-root .rounded-xl.border:hover {
+  box-shadow: var(--admin-shadow-sm, 0 1px 3px 0 rgba(15, 23, 42, 0.06));
+}
+
+/* Form fields — taller inputs, consistent focus ring */
+.admin-root input[type="text"], .admin-root input[type="email"], .admin-root input[type="password"],
+.admin-root input[type="number"], .admin-root input[type="search"], .admin-root input[type="url"],
+.admin-root input[type="tel"], .admin-root input[type="date"], .admin-root input[type="time"],
+.admin-root select, .admin-root textarea {
+  min-height: 38px;
+  border-radius: var(--admin-radius-md, 8px);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.admin-root input:focus, .admin-root textarea:focus, .admin-root select:focus {
+  border-color: color-mix(in srgb, var(--admin-primary, #003CBE) 40%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--admin-primary, #003CBE) 10%, transparent);
+  outline: none;
+}
+.admin-root input[type="color"] { min-height: 48px; padding: 2px; cursor: pointer; }
+
+/* Buttons — consistent transitions */
+.admin-root button {
+  transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease, border-color 150ms ease;
+}
+
+/* Scrollbar — thin, dark theme */
+.admin-root ::-webkit-scrollbar { width: 6px; height: 6px; }
+.admin-root ::-webkit-scrollbar-track { background: transparent; }
+.admin-root ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 3px; }
+.admin-root ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+

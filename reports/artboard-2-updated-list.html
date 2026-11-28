@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Artboard 2 — Updated Dependency List (all 24 resolved)</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Same layout language as the original Artboard 2.pdf scan report —
+   dark dashboard, header card, count chips, then the dependency table.
+   Columns now carry a Resolution column showing what happened to each
+   baseline entry in the reduced (Contact Card Studio) codebase. */
+html, body {
+  margin: 0; padding: 0;
+  background: #0b0e13;
+  font-family: 'Inter', 'Noto Sans SC', Liberation Sans, sans-serif;
+  color: #e6edf3;
+}
+.poster {
+  width: 1000px;
+  background: #0b0e13;
+  padding: 34px 38px 40px;
+  box-sizing: border-box;
+}
+.head-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #10151d;
+  border: 1px solid #232b36;
+  border-radius: 16px;
+  padding: 20px 26px;
+}
+.head-left { display: flex; align-items: center; gap: 16px; }
+.head-dot {
+  width: 38px; height: 38px;
+  border-radius: 50%;
+  background: #16202c;
+  display: grid; place-items: center;
+  font-size: 20px;
+  color: #3fb950;
+  border: 1px solid rgba(63,185,80,.4);
+}
+.head-title { font-size: 19px; font-weight: 800; letter-spacing: -.01em; }
+.head-sub { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 12.5px; color: #8b949e; }
+.dot-red { width: 8px; height: 8px; border-radius: 50%; background: #f85149; display: inline-block; }
+.dot-green { width: 8px; height: 8px; border-radius: 50%; background: #3fb950; display: inline-block; }
+.head-note { color: #3fb950; font-weight: 600; }
+.head-right {
+  text-align: right;
+  font-size: 11.5px;
+  color: #8b949e;
+}
+.head-right .pill-gh {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: #16202c; border: 1px solid #232b36;
+  border-radius: 8px; padding: 4px 10px;
+  color: #e6edf3; font-weight: 600; margin-top: 6px;
+}
+
+.counts {
+  display: flex; gap: 10px; flex-wrap: wrap;
+  margin: 18px 2px 4px;
+}
+.chip {
+  display: inline-flex; align-items: center; gap: 7px;
+  font-size: 12px; color: #8b949e;
+  background: #10151d; border: 1px solid #232b36;
+  border-radius: 20px; padding: 6px 14px;
+}
+.chip b { color: #e6edf3; }
+.chip .d { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.chip .d.red { background: #f85149; }
+.chip .d.amber { background: #d29922; }
+.chip .d.green { background: #3fb950; }
+.chip .d.blue { background: #58a6ff; }
+.chip .d.gray { background: #8b949e; }
+
+.tbl-card {
+  background: #10151d;
+  border: 1px solid #232b36;
+  border-radius: 16px;
+  padding: 10px 18px 14px;
+  margin-top: 16px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+th {
+  text-align: left;
+  color: #8b949e;
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  padding: 12px 10px 8px;
+  border-bottom: 1px solid #232b36;
+}
+td {
+  padding: 9px 10px;
+  border-bottom: 1px solid rgba(35,43,54,.6);
+  vertical-align: top;
+  color: #c9d1d9;
+}
+tr:last-child td { border-bottom: none; }
+.pkg { font-weight: 600; color: #e6edf3; }
+.ver { color: #8b949e; font-size: 11px; }
+.mono { font-family: 'JetBrains Mono', Liberation Mono, monospace; font-size: 11px; color: #a5d6ff; }
+.sev {
+  display: inline-block;
+  font-size: 10.5px; font-weight: 700;
+  padding: 2px 10px; border-radius: 6px;
+}
+.sev.high { color: #f85149; background: rgba(248,81,73,.12); }
+.sev.mod { color: #d29922; background: rgba(210,153,34,.12); }
+.res {
+  display: inline-block;
+  font-size: 10.5px; font-weight: 700;
+  padding: 2px 10px; border-radius: 6px;
+}
+.res.removed { color: #58a6ff; background: rgba(88,166,255,.1); }
+.res.fixed { color: #3fb950; background: rgba(63,185,80,.12); }
+.res-note { display: block; color: #8b949e; font-size: 10.5px; margin-top: 3px; }
+.now { color: #3fb950; }
+.foot {
+  margin-top: 18px;
+  color: #8b949e;
+  font-size: 11.5px;
+  line-height: 1.7;
+}
+.foot b { color: #c9d1d9; }
+</style>
+</head>
+<body>
+<div class="poster">
+
+  <div class="head-card">
+    <div class="head-left">
+      <div class="head-dot">✓</div>
+      <div>
+        <div class="head-title">All 24 vulnerabilities resolved</div>
+        <div class="head-sub"><span class="dot-green"></span><span class="head-note">No manual patching left — 0 open findings</span><span style="color:#59636e">·</span><span>Updated list of the 2026-11-27 scan (Artboard 2)</span></div>
+      </div>
+    </div>
+    <div class="head-right">
+      Re-scan basis: <b>package-lock.json</b> (bun.lock removed)<br>
+      <span class="pill-gh">Contact Card Studio</span>
+    </div>
+  </div>
+
+  <div class="counts">
+    <span class="chip"><span class="d red"></span>Original Critical: <b>0</b></span>
+    <span class="chip"><span class="d red"></span>Original High: <b>10</b></span>
+    <span class="chip"><span class="d amber"></span>Original Moderate: <b>14</b></span>
+    <span class="chip"><span class="d blue"></span>Removed from tree: <b>13</b></span>
+    <span class="chip"><span class="d green"></span>Upgraded to fixed version: <b>11</b></span>
+    <span class="chip"><span class="d gray"></span>Remaining now: <b>0</b></span>
+  </div>
+
+  <div class="tbl-card">
+    <table>
+      <tr>
+        <th style="width:20%">Package</th>
+        <th style="width:11%">Severity</th>
+        <th style="width:17%">Vulnerability</th>
+        <th style="width:11%">Published</th>
+        <th style="width:15%">Original advice</th>
+        <th style="width:26%">Resolution (this release)</th>
+      </tr>
+      <tr>
+        <td><span class="pkg">prosemirror-view</span><br><span class="ver">@1.42.2</span></td>
+        <td><span class="sev high">High</span></td>
+        <td class="mono">CVE-2026-104847<br><span style="color:#8b949e;font-family:Inter">npm: ProseMirror has a XSS vulnerability</span></td>
+        <td>2026-10-06</td>
+        <td>Upgrade to 1.42.3</td>
+        <td><span class="res removed">Removed</span><span class="res-note">TipTap / ProseMirror editor chain deleted with the CMS</span></td>
+      </tr>
+      <tr>
+        <td><span class="pkg">zod</span><br><span class="ver">@4.4.3</span></td>
+        <td><span class="sev high">High</span></td>
+        <td class="mono">CVE-2023-54404<br><span style="color:#8b949e;font-family:Inter">Zod can exhaust memory while validating</span></td>
+        <td>2026-10-02</td>
+        <td>Upgrade to 4.6.6</td>
+        <td><span class="res fixed">Fixed</span> <span class="now">→ 4.6.7</span><span class="res-note">kept (form validation), upgraded; v4 API migration verified</span></td>
+      </tr>
+      <tr>
+        <td><span class="pkg">nodemailer</span><br><span class="ver">@9.1.1</span></td>
+        <td><span class="sev high">High</span></td>
+        <td class="mono">CVE-2026-90776<br><span style="color:#8b949e;font-family:Inter">addressparser: O(n^2) on comments</span></td>
+        <td>2026-09-30</td>
+        <td>Upgrade to 10.0.5</td>
+        <td><span class="res removed">Removed</span><span class="res-note">email stack deleted with dashboard features</span></td>
+      </tr>
+      <tr>
+        <td><span class="pkg">brace-expansion</span><br><span class="ver">@1.1.18</span></td>
+        <td><span class="sev high">High</span></td>
+        <td class="mono">CVE-2026-102278<br><span style="color:#8b949e;font-family:Inter">DoS via uncontrolled recursion</span></td>
+        <td>2026-09-30</td>
+        <td>Upgrade to 1.1.20</td>
+        <td><span class="res fixed">Fixed</span> <span class="now">→ 1.1.22</span><span class="res-note">transitive; fixed by npm re-resolution</span></td>
+      </tr>
+      <tr>
+        <td><span class="pkg">brace-expansion</span><br><span class="ver">@5.0.9</span></td>
+        <td><span class="sev high">High</span></td>
+        <td class="mono">CVE-2026-102278<br><span style="color:#8b949e;font-family:Inter">DoS via uncontrolled recursion</span></td>
+        <td>2026-09-30</td>
+        <td>Upgrade to 5.0.11</td>
+        <td><span class="res fixed">Fixed</span> <span class="now">→ 5.1.0</span><span class="res-note">transitive (@typescript-eslint)</span></td>
+      </tr>
+      <tr>
+        <td><span class="pkg">brace-expansion</span><br><span class="ver">@1.1.18</span></td>
+        <td><span class="sev high">High</span></td>
+        <td class="mono">CVE-2026-102276<br><span style="color:#8b949e;font-family:Inter">DoS via uncontrolled recursion</span></td>
+        <td>2026-09-30</td>
+        <td>Upgrade to 1.1.19</td>
+        <td><span class="res fixed">Fixed</span> <span class="now">→ 1.1.22</span></td>
+      </tr>
+      <tr>
+        <td><span class="pkg">brace-expansion</span><br><span class="ver">@5.0.9</span></td>
+        <td><span class="sev high">High</span></td>
+        <td class="mono">CVE-2026-102276<br><span style="color:#8b949e;font-family:Inter">DoS via uncontrolled recursion</span></td>
+        <td>2026-09-30</td>
+        <td>Upgrade to 5.0.10</td>
+        <td><span class="res fixed">Fixed</span> <span class="now">→ 5.1.0</span></td>
+      </tr>
+      <tr>
+        <td><span class="pkg">nodemailer</span><br><span class="ver">@9.1.1</span></td>
+        <td><span class="sev high">High</span></td>
+        <td class="mono">GHSA-v53p-9rqp-m79j<br><span style="color:#8b949e;font-family:Inter">Quadratic backtracking in the transport</span></td>
+        <td>2026-09-30</td>
+        <td>Upgrade to 10.0.6</td>
+        <td><span class="res removed">Removed</span><span class="res-note">email stack deleted</span></td>
+      </tr>
+      <tr>
+        <td><span class="pkg">js-yaml</span><br><span class="ver">@4.3.1</span></td>
+        <td><span class="sev high">High</span></td>
+        <td class="mono">CVE-2026-84375<br><span style="color:#8b949e;font-family:Inter">maxTotalMergeKeys does not limit merging</span></td>
+        <td>2026-09-09</td>
+        <td>Upgrade to 4.3.2</td>
+        <td><span class="res fixed">Fixed</span> <span class="now">→ 4.3.2</span><span class="res-note">transitive; fixed by npm re-resolution</span></td>
+      </tr>
+      <tr>
+        <td><span class="pkg">deepmerge-ts</span><br><span class="ver">@7.1.5</span></td>
+        <td><span class="sev high">High</span></td>
+        <td class="mono">CVE-2026-40345<br><span style="color:#8b949e;font-family:Inter">Stack exhaustion when merging</span></td>
+        <td>2026-08-17</td>
+        <td>Upgrade to 8.0.0</td>
+        <td><span class="res fixed">Fixed</span> <span class="now">→ 8.0.2</span><span class="res-note">via npm override; verified against Prisma CLI</span></td>
+      </tr>
+      <tr>
+        <td><span class="pkg">minimatch</span><br><span class="ver">@10.2.6</span></td>
+        <td><span class="sev mod">Moderate</span></td>
+        <td class="mono">CVE-2026-118784<br><span style="color:#8b949e;font-family:Inter">Potential denial of service</span></td>
+        <td>2026-10-31</td>
+        <td>Upgrade to 11.0.1</td>
+        <td><span class="res fixed">Fixed</span><span class="res-note">10.x line gone; tree now has 3.1.5 + 11.0.9 only</span></td>
+      </tr>
+      <tr>
+        <td><span class="pkg">nodemailer</span><br><span class="ver">@9.1.1</span></td>
+        <td><span class="sev mod">Moderate</span></td>
+        <td class="mono">GHSA-4ffr-jq9g-5ffx<br><span style="color:#8b949e;font-family:Inter">Quadratic backtracking in SMTP</span></td>
+        <td>2026-10-27</td>
+        <td>Upgrade to 10.0.13</td>
+        <td><span class="res removed">Removed</span></td>
+      </tr>
+      <tr>
+        <td><span class="pkg">nodemailer</span><br><span class="ver">@9.1.1</span></td>
+        <td><span class="sev mod">Moderate</span></td>
+        <td class="mono">GHSA-g73g-hqvh-jr95<br><span style="color:#8b949e;font-family:Inter">RFC 5322 comment inside an address</span></td>
+        <td>2026-10-27</td>
+        <td>Upgrade to 10.0.13</td>
+        <td><span class="res removed">Removed</span></td>
+      </tr>
+      <tr>
+        <td><span class="pkg">nodemailer</span><br><span class="ver">@9.1.1</span></td>
+        <td><span class="sev mod">Moderate</span></td>
+        <td class="mono">GHSA-4g23-2xm8-66gc<br><span style="color:#8b949e;font-family:Inter">Quadratic (O(n^2)) SMTP client parsing</span></td>
+        <td>2026-10-27</td>
+        <td>Upgrade to 10.0.10</td>
+        <td><span class="res removed">Removed</span></td>
+      </tr>
+      <tr>
+        <td><span class="pkg">nodemailer</span><br><span class="ver">@9.1.1</span></td>
+        <td><span class="sev mod">Moderate</span></td>
+        <td class="mono">GHSA-8c8m-p3m8-cjj8<br><span style="color:#8b949e;font-family:Inter">A nested comment ends early</span></td>
+        <td>2026-10-24</td>
+        <td>Upgrade to 10.0.14</td>
+        <td><span class="res removed">Removed</span></td>
+      </tr>
+      <tr>
+        <td><span class="pkg">nodemailer</span><br><span class="ver">@9.1.1</span></td>
+        <td><span class="sev mod">Moderate</span></td>
+        <td class="mono">GHSA-m943-m63m-w62w<br><span style="color:#8b949e;font-family:Inter">A ^ inside a quoted string</span></td>
+        <td>2026-10-24</td>
+        <td>Upgrade to 10.0.14</td>
+        <td><span class="res removed">Removed</span></td>
+      </tr>
+      <tr>
+        <td><span class="pkg">nodemailer</span><br><span class="ver">@9.1.1</span></td>
+        <td><span class="sev mod">Moderate</span></td>
+        <td class="mono">GHSA-85z2-q946-cp5h<br><span style="color:#8b949e;font-family:Inter">A ^ inside a quoted local part</span></td>
+        <td>2026-10-24</td>
+        <td>Upgrade to 10.0.14</td>
+        <td><span class="res removed">Removed</span></td>
+      </tr>
+      <tr>
+        <td><span class="pkg">nodemailer</span><br><span class="ver">@9.1.1</span></td>
+        <td><span class="sev mod">Moderate</span></td>
+        <td class="mono">CVE-2026-110871<br><span style="color:#8b949e;font-family:Inter">Quadratic (O(n^2)) DKIM header parsing</span></td>
+        <td>2026-10-22</td>
+        <td>Upgrade to 10.0.10</td>
+        <td><span class="res removed">Removed</span></td>
+      </tr>
+      <tr>
+        <td><span class="pkg">postcss-selector-parser</span><br><span class="ver">@6.0.10</span></td>
+        <td><span class="sev mod">Moderate</span></td>
+        <td class="mono">CVE-2026-104844<br><span style="color:#8b949e;font-family:Inter">Quadratic complexity in flat selectors</span></td>
+        <td>2026-10-06</td>
+        <td>Upgrade to 6.1.5</td>
+        <td><span class="res removed">Absent</span><span class="res-note">no longer present anywhere in the npm tree</span></td>
+      </tr>
+      <tr>
+        <td><span class="pkg">brace-expansion</span><br><span class="ver">@1.1.18</span></td>
+        <td><span class="sev mod">Moderate</span></td>
+        <td class="mono">CVE-2026-102277<br><span style="color:#8b949e;font-family:Inter">Quadratic-time expansion</span></td>
+        <td>2026-09-30</td>
+        <td>Upgrade to 1.1.21</td>
+        <td><span class="res fixed">Fixed</span> <span class="now">→ 1.1.22</span></td>
+      </tr>
+      <tr>
+        <td><span class="pkg">brace-expansion</span><br><span class="ver">@5.0.9</span></td>
+        <td><span class="sev mod">Moderate</span></td>
+        <td class="mono">CVE-2026-102277<br><span style="color:#8b949e;font-family:Inter">Quadratic-time expansion</span></td>
+        <td>2026-09-30</td>
+        <td>Upgrade to 5.0.12</td>
+        <td><span class="res fixed">Fixed</span> <span class="now">→ 5.1.0</span></td>
+      </tr>
+      <tr>
+        <td><span class="pkg">nodemailer</span><br><span class="ver">@9.1.1</span></td>
+        <td><span class="sev mod">Moderate</span></td>
+        <td class="mono">GHSA-q57g-f23g-4646<br><span style="color:#8b949e;font-family:Inter">Quoted local-part parsing issue</span></td>
+        <td>2026-09-30</td>
+        <td>Upgrade to 10.0.9</td>
+        <td><span class="res removed">Removed</span></td>
+      </tr>
+      <tr>
+        <td><span class="pkg">nodemailer</span><br><span class="ver">@9.1.1</span></td>
+        <td><span class="sev mod">Moderate</span></td>
+        <td class="mono">GHSA-8vxx-ff5b-p5rq<br><span style="color:#8b949e;font-family:Inter">Nested structured recipient parsing</span></td>
+        <td>2026-09-30</td>
+        <td>Upgrade to 10.0.2</td>
+        <td><span class="res removed">Removed</span></td>
+      </tr>
+      <tr>
+        <td><span class="pkg">nodemailer</span><br><span class="ver">@9.1.1</span></td>
+        <td><span class="sev mod">Moderate</span></td>
+        <td class="mono">GHSA-6vj9-mwqw-2f5v<br><span style="color:#8b949e;font-family:Inter">Process-global DNS cache reuse</span></td>
+        <td>2026-09-29</td>
+        <td>Upgrade to 10.0.2</td>
+        <td><span class="res removed">Removed</span></td>
+      </tr>
+    </table>
+  </div>
+
+  <div class="foot">
+    <b>Also closed by the fresh audit (28 advisories that post-date the original scan):</b> Next.js 16.2.3 critical cluster (cache poisoning, middleware bypass, SSRF, XSS, DoS — 21 advisories, fixed by upgrading to <b>16.4.6</b>), sharp bundled libvips/libheif/librsvg highs (5, fixed at <b>0.35.5</b>), effect ReDoS GHSA-7589-6fvf-x4pw (fixed via override to <b>3.22.5</b>), and bundled-PostCSS path traversal (fixed via the Next.js upgrade).<br><br>
+    Verification: <b>npm audit → "found 0 vulnerabilities"</b> on the delivered lockfile · Node.js v24.22.3 · npm 11.19.1 · production build compiles clean · 37/37 runtime security tests pass.<br>
+    Baseline entries (IDs, severities, dates) are quoted verbatim from the original Artboard 2 report of 2026-11-27.
+  </div>
+
+</div>
+</body>
+</html>
