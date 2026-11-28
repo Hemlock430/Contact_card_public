@@ -1,4 +1,5 @@
 import { spawn } from "child_process";
+import { readdirSync, readFileSync } from "fs";
 import path from "path";
 import bcrypt from "bcryptjs";
 import { db } from "@/lib/db";
@@ -24,7 +25,37 @@ export type SetupStatus = {
   phase: string;
   code?: string;
   hint?: string;
+  /** Exit code of the table-setup tool (null = it was killed). */
+  exit?: number | null;
+  /** Last part of the tool's output with every credential removed. */
+  detail?: string;
 };
+
+/** Removes anything that could be a credential from tool output before it is shown. */
+function redact(text: string): string {
+  let out = text.replace(/[a-z]+:\/\/\S+/gi, "[url]");
+  try {
+    const u = new URL(process.env.DATABASE_URL || "");
+    const secrets = [
+      u.username,
+      u.password,
+      decodeURIComponent(u.username),
+      decodeURIComponent(u.password),
+      u.hostname,
+      u.pathname.replace(/^\//, ""),
+    ];
+    for (const sec of secrets) {
+      if (sec && sec.length >= 3) out = out.split(sec).join("[hidden]");
+    }
+  } catch {
+    /* DATABASE_URL could not be parsed — the URL pattern above already removed it */
+  }
+  return out
+    .replace(/\u001b\[[0-9;]*m/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(-320);
+}
 
 type GlobalWithSetup = typeof globalThis & { __ccSetupStatus?: SetupStatus };
 
@@ -49,7 +80,7 @@ const HINTS: Record<string, string> = {
   spawn_failed: "could not start the Prisma tool (is the 'prisma' package installed?)",
 };
 
-function runMigrations(): Promise<{ ok: boolean; code?: string }> {
+function runMigrations(): Promise<{ ok: boolean; code?: string; exit?: number | null; detail?: string }> {
   return new Promise((resolve) => {
     const cli = path.join(process.cwd(), "node_modules", "prisma", "build", "index.js");
     let child;
@@ -81,9 +112,64 @@ function runMigrations(): Promise<{ ok: boolean; code?: string }> {
     child.on("close", (exit) => {
       clearTimeout(timer);
       const m = out.match(/\bP\d{4}\b/);
-      resolve({ ok: exit === 0, code: m?.[0] });
+      resolve({ ok: exit === 0, code: m?.[0], exit, detail: exit === 0 ? undefined : redact(out) });
     });
   });
+}
+
+const CONNECTION_CODES = new Set(["P1000", "P1001", "P1002", "P1003", "P1017", "timeout"]);
+
+/**
+ * Backup way to create the tables: run the saved migration SQL through the
+ * database connection the app already has. Safe to repeat — every table is
+ * created with IF NOT EXISTS and "already exists" errors are ignored.
+ */
+async function createTablesDirectly(): Promise<{ ok: boolean; note: string }> {
+  try {
+    const root = path.join(process.cwd(), "prisma", "migrations");
+    const folders = readdirSync(root, { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .map((d) => d.name)
+      .sort();
+    let ran = 0;
+    for (const folder of folders) {
+      const file = path.join(root, folder, "migration.sql");
+      let sql = "";
+      try {
+        sql = readFileSync(file, "utf8");
+      } catch {
+        continue;
+      }
+      const statements = sql
+        .split(/;\s*\n/)
+        .map((chunk) =>
+          chunk
+            .split("\n")
+            .filter((line) => !line.trim().startsWith("--"))
+            .join("\n")
+            .trim()
+            .replace(/;$/, "")
+        )
+        .filter(Boolean);
+      for (const original of statements) {
+        const statement = original.replace(/^CREATE TABLE\s+(?!IF NOT EXISTS)/i, "CREATE TABLE IF NOT EXISTS ");
+        try {
+          await db.$executeRawUnsafe(statement);
+          ran++;
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : "";
+          if (!/already exists|Duplicate (key|foreign key|constraint)|errno: 121|1826|1061/i.test(msg)) {
+            return { ok: false, note: `direct SQL failed: ${redact(msg).slice(-160)}` };
+          }
+        }
+      }
+    }
+    await db.adminUser.count(); // the tables must now exist
+    return { ok: true, note: `direct SQL ok (${ran} statements)` };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "unknown";
+    return { ok: false, note: `direct SQL error: ${redact(msg).slice(-160)}` };
+  }
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -138,14 +224,28 @@ export async function runDatabaseSetup(): Promise<void> {
     console.info(`${LOG} checking the database tables…`);
     setSetupStatus({ phase: "running" });
     const result = await runMigrations();
+    let how = "tables are ready";
     if (!result.ok) {
-      const hint = (result.code && HINTS[result.code]) || "see the Prisma error code above";
-      console.error(`${LOG} could not set up the tables (${result.code || "unknown error"}): ${hint}`);
-      setSetupStatus({ phase: "tables_failed", code: result.code, hint });
-      return;
+      const connectionProblem = !!result.code && CONNECTION_CODES.has(result.code);
+      // Backup: if the Prisma tool itself could not run (not a connection problem),
+      // create the tables straight from the saved migration SQL.
+      const direct = connectionProblem ? { ok: false, note: "" } : await createTablesDirectly();
+      if (!direct.ok) {
+        const hint = (result.code && HINTS[result.code]) || "see 'detail' for the tool output";
+        console.error(`${LOG} could not set up the tables (${result.code || "unknown error"}): ${hint}`);
+        setSetupStatus({
+          phase: "tables_failed",
+          code: result.code,
+          hint,
+          exit: result.exit,
+          detail: [result.detail, direct.note].filter(Boolean).join(" | ").slice(-420),
+        });
+        return;
+      }
+      how = "tables are ready (created directly)";
     }
-    console.info(`${LOG} tables are ready`);
-    setSetupStatus({ phase: "tables_ready" });
+    console.info(`${LOG} ${how}`);
+    setSetupStatus({ phase: "tables_ready", hint: how });
     await ensureFirstAdmin();
   } catch (err) {
     const name = err && typeof err === "object" && "name" in err ? String((err as { name?: unknown }).name) : "Error";
