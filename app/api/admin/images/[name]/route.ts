@@ -1,9 +1,112 @@
 import { NextResponse } from "next/server";
 import { apiAdmin } from "@/lib/api-auth";
-import { unlink } from "fs/promises";
-import { statSync } from "fs";
+import { rename, unlink } from "fs/promises";
+import { existsSync, statSync } from "fs";
 import path from "path";
-import { IMAGE_NAME_PATTERN, uploadsDir } from "@/lib/image-upload";
+import { IMAGE_NAME_PATTERN, makeSafeImageBaseName, uploadsDir } from "@/lib/image-upload";
+import { db } from "@/lib/db";
+import { readJsonObject, INVALID_JSON_BODY } from "@/lib/api-body";
+
+/**
+ * PATCH /api/admin/images/<name>   body: { name: "new-name" }
+ *
+ * Renames an image. The file extension never changes. The new name is made
+ * safe (letters, numbers, "-", "_", "." only; spaces become "-"). Every place
+ * that links to the old file — contact-card photos/logos/QR icons, the admin
+ * profile photo, the global logo and the saved default-card template — is
+ * updated to the new link, so nothing shows a broken image after a rename.
+ * Refuses a name that is already taken.
+ */
+/** Replaces `from` with `to` in every string of a JSON value (used for the default-card template). */
+function replaceInJson(value: unknown, from: string, to: string): unknown {
+  if (typeof value === "string") return value === from ? to : value;
+  if (Array.isArray(value)) return value.map((v) => replaceInJson(v, from, to));
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, replaceInJson(v, from, to)]));
+  }
+  return value;
+}
+
+export async function PATCH(req: Request, { params }: { params: Promise<{ name: string }> }) {
+  const { error } = await apiAdmin(req); if (error) return error;
+  try {
+    const { name } = await params;
+    const ext = path.extname(name).toLowerCase();
+    if (!IMAGE_NAME_PATTERN.test(name) || name.startsWith(".") || !DELETABLE_EXTENSIONS.has(ext)) {
+      return NextResponse.json({ ok: false, error: "Not an uploaded image" }, { status: 400 });
+    }
+
+    const body = await readJsonObject(req);
+    if (!body) return NextResponse.json(INVALID_JSON_BODY, { status: 400 });
+    const wanted = typeof body.name === "string" ? body.name : "";
+
+    const base = makeSafeImageBaseName(wanted, ext);
+    if (!base) {
+      return NextResponse.json(
+        { ok: false, error: "Please type a name using letters or numbers." },
+        { status: 400 }
+      );
+    }
+    const newName = `${base}${ext}`;
+    if (newName === name) {
+      return NextResponse.json({ ok: true, image: { name, url: `/uploads/${name}` } });
+    }
+
+    const dir = uploadsDir();
+    const from = path.join(dir, name);
+    const to = path.join(dir, newName);
+    if (path.basename(to) !== newName || path.basename(from) !== name) {
+      return NextResponse.json({ ok: false, error: "Not an uploaded image" }, { status: 400 });
+    }
+    const stat = statSync(from, { throwIfNoEntry: false });
+    if (!stat || !stat.isFile()) {
+      return NextResponse.json({ ok: false, error: "Image not found" }, { status: 404 });
+    }
+    if (existsSync(to)) {
+      return NextResponse.json(
+        { ok: false, error: `The name "${newName}" is already used by another image. Choose a different name.` },
+        { status: 409 }
+      );
+    }
+
+    await rename(from, to);
+
+    // Keep every link to this image working.
+    const oldUrl = `/uploads/${name}`;
+    const newUrl = `/uploads/${newName}`;
+    try {
+      await db.contactCard.updateMany({ where: { avatar: oldUrl }, data: { avatar: newUrl } });
+      await db.contactCard.updateMany({ where: { cardLogoUrl: oldUrl }, data: { cardLogoUrl: newUrl } });
+      await db.contactCard.updateMany({ where: { qrCenterIconUrl: oldUrl }, data: { qrCenterIconUrl: newUrl } });
+      await db.adminUser.updateMany({ where: { profileImage: oldUrl }, data: { profileImage: newUrl } });
+      await db.siteSettings.updateMany({ where: { studioLogoUrl: oldUrl }, data: { studioLogoUrl: newUrl } });
+      const settings = await db.siteSettings.findMany({ select: { id: true, defaultCard: true } });
+      for (const s of settings) {
+        if (!s.defaultCard || !s.defaultCard.includes(oldUrl)) continue;
+        let next = s.defaultCard;
+        try {
+          next = JSON.stringify(replaceInJson(JSON.parse(s.defaultCard), oldUrl, newUrl));
+        } catch {
+          next = s.defaultCard.split(oldUrl).join(newUrl);
+        }
+        await db.siteSettings.update({ where: { id: s.id }, data: { defaultCard: next } });
+      }
+    } catch (dbErr) {
+      // The file is already renamed — put it back so nothing is left half-done.
+      console.error("[images:rename] updating links failed, reverting", dbErr);
+      await rename(to, from).catch(() => {});
+      return NextResponse.json({ ok: false, error: "Could not rename the image. Nothing was changed." }, { status: 500 });
+    }
+
+    return NextResponse.json({
+      ok: true,
+      image: { name: newName, url: newUrl, size: stat.size, modified: stat.mtime.toISOString() },
+    });
+  } catch (err) {
+    console.error("[images:rename]", err);
+    return NextResponse.json({ ok: false, error: "Could not rename the image" }, { status: 500 });
+  }
+}
 
 /**
  * DELETE /api/admin/images/<name> — permanently removes one image.

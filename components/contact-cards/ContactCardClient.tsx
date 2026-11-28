@@ -10,7 +10,8 @@
  *     opens the phone's native "add to contacts" sheet/tab (iOS contact
  *     preview, Android Contacts app) — far more reliable than a Blob
  *     download, which just drops a file into Downloads on most phones.
- *   - Team photo (avatar) + QR code
+ *   - Team photo (avatar) — the QR code was removed from the public card
+ *     on purpose (admins can still download it from the card editor)
  *   - Phone rows (mobile/whatsapp/office) with clickable tel:/wa.me links
  *   - Email rows (work/personal) with mailto: links
  *   - Office address row (opens Google Maps)
@@ -34,7 +35,6 @@ export type ContactCardData = {
   organization: string;
   bio: string;
   avatar: string;
-  qrCodeDataUrl?: string;
   phones: PhoneEntry[];
   emails: EmailEntry[];
   officeAddress: string;
@@ -156,6 +156,17 @@ function SocialIcon({ platform, href }: { platform: string; href: string }) {
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M8 4c4 4 6 9 5 16M19.5 8c-7-1-12 0-15 6M3 14c5-2 10 0 12 6" /></svg>
     );
   }
+  if (p.includes("tiktok")) {
+    return (
+      <svg viewBox="0 0 24 24"><path d="M14 3v11.5a3.5 3.5 0 11-3.5-3.5M14 3c.4 2.5 2 4 4.5 4.2" /></svg>
+    );
+  }
+  if (p.includes("telegram") || p.includes("t.me")) {
+    return (
+      <svg viewBox="0 0 24 24"><path d="M21.5 4.5L2.5 11.5l6 2.2 2.3 6.3 3.2-4 4.5 3.3z" /><path d="M8.5 13.7l9-6.7" /></svg>
+    );
+  }
+  if (p.includes("whatsapp") || p.includes("wa.me")) return <WhatsappIcon />;
   // Default globe icon
   return <GlobeIcon />;
 }
@@ -276,11 +287,6 @@ export default function ContactCardClient({ data }: { data: ContactCardData }) {
           {data.role && <p className="cc-role">{data.role}</p>}
           {data.organization && <p className="cc-org">{data.organization}</p>}
           {data.bio && <p className="cc-bio">{data.bio}</p>}
-          {data.qrCodeDataUrl && (
-            <div className="cc-qr-box">
-              <img className="cc-qr-img" src={data.qrCodeDataUrl} alt={`${data.name} QR code`} />
-            </div>
-          )}
         </div>
 
         <div className="cc-actions">
@@ -498,25 +504,6 @@ body {
   align-items: center;
   justify-content: center;
 }
-.cc-qr-box {
-  width: 120px;
-  margin: 16px auto 0;
-  padding: 8px;
-  background: #ffffff;
-  border-radius: 14px;
-  border: 1px solid var(--cc-line);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
-}
-.cc-qr-img {
-  width: 100%;
-  height: 104px;
-  display: block;
-  object-fit: contain;
-}
 .cc-avatar-img,
 .cc-avatar-initials {
   width: 96px;
@@ -701,8 +688,4 @@ body {
   .cc-socials { padding: 12px 16px 18px; }
   .cc-foot { padding: 12px 16px; }
 }
-
-/* Removed the share-sheet CSS (.cc-veil, .cc-sheet, #cc-qr, .cc-url,
-    .cc-sheet-actions) — the share sheet modal is gone; the only action
-    is the "Save to Contact" button which auto-downloads the .vcf file. */
 `;

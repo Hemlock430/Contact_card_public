@@ -38,7 +38,8 @@ export async function GET(
   }
 
   const fullCard = await db.contactCard.findUnique({ where: { code } }).catch(() => null);
-  if (!fullCard || fullCard.sharerId !== sharerId) {
+  // Drafts are admin-only: their vCard 404s like an unknown code.
+  if (!fullCard || fullCard.isDraft || fullCard.sharerId !== sharerId) {
     return notFound();
   }
 

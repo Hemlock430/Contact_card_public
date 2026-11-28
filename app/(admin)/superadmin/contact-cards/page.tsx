@@ -1,14 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import NextLink from "next/link";
 import { Controller } from "react-hook-form";
-import { Plus, Trash2, Download, QrCode, Link as LinkIcon, UserRound, Copy, Check, Pencil, Save, BookmarkPlus, X } from "lucide-react";
+import { Plus, Trash2, Download, QrCode, Link as LinkIcon, UserRound, Copy, Check, Pencil, Save, BookmarkPlus, X, Globe, PenLine, FolderOpen, Search } from "lucide-react";
 import {
   AdminPageHeader, AdminButton, AdminLoading, AdminEmptyState, AdminToast, AdminModal, AdminInput, AdminTextarea, AdminLabel,
-  AdminTable, AdminActionGroup, AdminIconAction, AdminIconLink, AdminTooltip, AdminViewModeToggle, useAdminViewMode,
-  ADMIN_CARD_ITEM_CLASS, type AdminTableColumn,
+  AdminActionGroup, AdminIconAction, AdminIconLink, AdminTooltip, AdminViewModeToggle, useAdminViewMode,
 } from "@/components/admin/ui";
 import { UploadField } from "@/components/admin/UploadField";
+import { PhoneListEditor, EmailListEditor, SocialListEditor } from "@/components/admin/ContactListEditor";
 import { useConfirm } from "@/components/admin/ConfirmDialog";
 import { useResettableForm } from "@/lib/hooks/use-resettable-form";
 import { confirmDiscardIfDirty } from "@/lib/hooks/use-unsaved-changes";
@@ -18,6 +19,7 @@ import { contactCardSchema, type ContactCardFormValues } from "@/lib/schemas/adm
 type ContactCard = {
   id: string;
   name: string;
+  isDraft: boolean;
   role: string;
   code: string;
   sharerId: string;
@@ -35,7 +37,21 @@ type ContactCard = {
   footerTextLine1: string | null;
   footerTextLine2: string | null;
   createdAt: string;
+  updatedAt: string;
 };
+
+/** One clean, spaced block of the editor form (heading + short hint + fields). */
+function FormSection({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
+  return (
+    <section className="rounded-xl border border-[var(--admin-border-color,#E2E8F0)] bg-[var(--admin-card-bg,#FFF)] p-5 sm:p-6">
+      <div className="mb-5">
+        <h3 className="text-[15px] font-semibold text-[var(--admin-text-color,#0F172A)]">{title}</h3>
+        {description && <p className="mt-1 text-[13px] text-[var(--admin-muted-color,#64748B)]">{description}</p>}
+      </div>
+      <div className="space-y-5">{children}</div>
+    </section>
+  );
+}
 
 const EMPTY_CARD_FORM: ContactCardFormValues = {
   name: "",
@@ -61,9 +77,11 @@ const CARD_FIELDS = [
   "qrCenterIconUrl", "cardBrandColor", "footerTextLine1", "footerTextLine2",
 ] as const;
 
-function buildContactCardPayload(values: ContactCardFormValues) {
+function buildContactCardPayload(values: ContactCardFormValues, isDraft?: boolean) {
   // phones/emails/socials are sent as the raw textarea strings — the API
-  // normalizes them into the JSON arrays stored on the card.
+  // normalizes them into the JSON arrays stored on the card. isDraft is
+  // omitted entirely when undefined so a normal "Save Changes" keeps the
+  // card's current draft/published state.
   return {
     name: values.name,
     role: values.role,
@@ -80,6 +98,7 @@ function buildContactCardPayload(values: ContactCardFormValues) {
     cardBrandColor: values.cardBrandColor,
     footerTextLine1: values.footerTextLine1,
     footerTextLine2: values.footerTextLine2,
+    ...(isDraft === undefined ? {} : { isDraft }),
   };
 }
 
@@ -87,6 +106,7 @@ function ContactCardFormModal({
   open,
   mode,
   editingCardId,
+  editingIsDraft,
   initialValues,
   dataVersion,
   prefilledFromDefault,
@@ -99,6 +119,7 @@ function ContactCardFormModal({
   open: boolean;
   mode: "create" | "edit";
   editingCardId: string | null;
+  editingIsDraft: boolean;
   initialValues: ContactCardFormValues;
   dataVersion: number;
   prefilledFromDefault: boolean;
@@ -114,6 +135,7 @@ function ContactCardFormModal({
       key={mode === "edit" ? `edit:${editingCardId}:${dataVersion}` : "create"}
       mode={mode}
       editingCardId={editingCardId}
+      editingIsDraft={editingIsDraft}
       initialValues={initialValues}
       dataVersion={dataVersion}
       prefilledFromDefault={prefilledFromDefault}
@@ -129,6 +151,7 @@ function ContactCardFormModal({
 function ContactCardFormModalInner({
   mode,
   editingCardId,
+  editingIsDraft,
   initialValues,
   dataVersion,
   prefilledFromDefault,
@@ -140,6 +163,8 @@ function ContactCardFormModalInner({
 }: {
   mode: "create" | "edit";
   editingCardId: string | null;
+  /** Whether the card being edited is currently a draft (false in create mode). */
+  editingIsDraft: boolean;
   initialValues: ContactCardFormValues;
   dataVersion: number;
   prefilledFromDefault: boolean;
@@ -172,10 +197,15 @@ function ContactCardFormModalInner({
     if (await handleBeforeClose()) onClose();
   };
 
-  const onValid = async (values: ContactCardFormValues) => {
+  // Shared save path: POST (create) or PUT (edit). `isDraftFlag` drives the
+  // draft/published transition:
+  //   true   → save as draft (skips validation — a draft may be empty)
+  //   false  → publish (validated: the name is required)
+  //   undefined → keep the card's current state (normal "Save Changes")
+  const saveCard = async (values: ContactCardFormValues, isDraftFlag?: boolean) => {
     setSaving(true);
     try {
-      const payload = buildContactCardPayload(values);
+      const payload = buildContactCardPayload(values, isDraftFlag);
       const res = await fetch(
         mode === "create" ? "/api/admin/contact-cards" : `/api/admin/contact-cards/${editingCardId}`,
         {
@@ -191,11 +221,35 @@ function ContactCardFormModalInner({
         setSaving(false);
         return;
       }
-      onSaved(mode === "create" ? "Contact card created" : "Contact card saved");
+      const msg =
+        mode === "create"
+          ? isDraftFlag
+            ? "Draft saved — find it under Drafts in the left menu"
+            : "Contact card created"
+          : isDraftFlag === false
+            ? "Contact card published — the public URL and QR are now live"
+            : isDraftFlag === true
+              ? "Draft updated"
+              : "Contact card saved";
+      onSaved(msg);
     } catch {
       onError("Network error");
       setSaving(false);
     }
+  };
+
+  // Normal validated save. The primary button doubles as "Publish" when
+  // editing a draft — it must transition isDraft → false; a normal "Save
+  // Changes" on a published card keeps the state (undefined).
+  const onValid = async (values: ContactCardFormValues) => {
+    await saveCard(values, mode === "edit" && editingIsDraft ? false : undefined);
+  };
+
+  // "Save draft" skips validation on purpose — a draft is a work-in-progress
+  // save where every field (including the name) may still be empty.
+  const saveDraft = () => {
+    if (saving) return;
+    void saveCard(getValues(), true);
   };
 
   // "Save as default" stores the current form content (WITHOUT the name —
@@ -221,6 +275,7 @@ function ContactCardFormModalInner({
       isDirty={isDirty}
       title={mode === "create" ? "New Contact Card" : "Edit Contact Card"}
       size="xl"
+      bodyClassName="p-4 sm:p-6 space-y-4 overflow-y-auto bg-[var(--admin-bg,#F8FAFC)]"
       footer={
         <>
           <AdminButton variant="secondary" onClick={() => void requestClose()} disabled={saving}>Cancel</AdminButton>
@@ -233,13 +288,25 @@ function ContactCardFormModalInner({
           >
             <BookmarkPlus size={14} /> Save as default
           </AdminButton>
+          {/* Draft saves skip validation (a draft may be empty); publishing
+              and normal saves go through the validated form submit. */}
+          {(mode === "create" || editingIsDraft) && (
+            <AdminButton variant="outline" onClick={saveDraft} disabled={saving} title="Save without publishing — continue any time from Drafts in the left menu">
+              <PenLine size={14} /> Save draft
+            </AdminButton>
+          )}
           <AdminButton type="submit" form="contact-card-modal-form" loading={saving}>
-            <Save size={14} /> {mode === "create" ? "Create Card" : "Save Changes"}
+            <Save size={14} />{" "}
+            {mode === "create"
+              ? "Create Card"
+              : editingIsDraft
+                ? "Publish"
+                : "Save Changes"}
           </AdminButton>
         </>
       }
     >
-      <form id="contact-card-modal-form" noValidate onSubmit={handleSubmit(onValid)} className="space-y-6">
+      <form id="contact-card-modal-form" noValidate onSubmit={handleSubmit(onValid)} className="space-y-5">
         {mode === "create" && prefilledFromDefault && (
           <div className="flex items-center justify-between gap-3 p-3 rounded-lg bg-[var(--admin-primary-light,#003CBE12)] border border-[var(--admin-border-color,#E2E8F0)]">
             <p className="text-[13px] text-[var(--admin-text-secondary,#334155)] m-0">
@@ -250,18 +317,13 @@ function ContactCardFormModalInner({
             </AdminButton>
           </div>
         )}
-        <section>
-          <h3 className="text-[15px] font-semibold text-[var(--admin-text-color,#0F172A)] mb-3 pb-2 border-b border-[var(--admin-border-color,#E2E8F0)]">Team Member</h3>
+        <FormSection title="Team Member" description="Who this card is for.">
           <div className="space-y-4">
-            <AdminInput
-              label="Team member name *"
-              error={errors.name?.message}
-              placeholder="e.g. Brijesh Menon"
-              autoFocus
-              {...register("name")}
-            />
-            <p className="text-[13px] text-[var(--admin-muted-color,#64748B)] -mt-2">Free text — type any name. It becomes the card headline, the short URL slug and the vCard file name.</p>
-            <AdminInput label="Role / job title" error={errors.role?.message} placeholder="e.g. Creative Director" {...register("role")} />
+            <div className="grid md:grid-cols-2 gap-4">
+              <AdminInput label="Team member name *" error={errors.name?.message} placeholder="e.g. Brijesh Menon" autoFocus {...register("name")} />
+              <AdminInput label="Role / job title" error={errors.role?.message} placeholder="e.g. Creative Director" {...register("role")} />
+            </div>
+            <p className="text-[12px] text-[var(--admin-muted-color,#64748B)] -mt-3">Free text — the name becomes the card headline, the short link and the saved contact file name.</p>
             <Controller
               name="avatar"
               control={control}
@@ -269,41 +331,55 @@ function ContactCardFormModalInner({
                 <UploadField label="Team photo (avatar)" value={field.value} onChange={field.onChange} error={errors.avatar?.message} />
               )}
  />
-            <p className="text-[13px] text-[var(--admin-muted-color,#64748B)] -mt-2">Shown as the round photo on the public card and embedded in the saved contact (.vcf).</p>
+            <p className="text-[12px] text-[var(--admin-muted-color,#64748B)] -mt-3">Shown as the round photo on the public card and embedded in the saved contact (.vcf).</p>
           </div>
-        </section>
+        </FormSection>
 
-        <section>
-          <h3 className="text-[15px] font-semibold text-[var(--admin-text-color,#0F172A)] mb-3 pb-2 border-b border-[var(--admin-border-color,#E2E8F0)]">Organization &amp; Bio</h3>
+        <FormSection title="Organization &amp; Bio" description="The company name and a short introduction.">
           <div className="space-y-4">
             <AdminInput label="Organization (shown under role on the card)" error={errors.organization?.message} placeholder="V-Chitra Pvt. Ltd." {...register("organization")} />
             <AdminTextarea label="Bio (full description)" error={errors.bio?.message} placeholder="Short bio paragraph shown on the contact card..." rows={4} {...register("bio")} />
           </div>
-        </section>
+        </FormSection>
 
-        <section>
-          <h3 className="text-[15px] font-semibold text-[var(--admin-text-color,#0F172A)] mb-3 pb-2 border-b border-[var(--admin-border-color,#E2E8F0)]">Phone Numbers</h3>
-          <AdminTextarea label="Phones (one per line: Label|Number|Type)" error={errors.phonesRaw?.message} placeholder={"Mobile|+977 98-0000 0000|mobile\nWhatsApp|+977 98-0000 0000|whatsapp\nOffice|+977 1-5000 000|office"} rows={3} {...register("phonesRaw")} />
-          <p className="text-[13px] text-[var(--admin-muted-color,#64748B)] -mt-2">Type options: <code>mobile</code> | <code>whatsapp</code> | <code>office</code></p>
-        </section>
+        <FormSection title="Phone Numbers" description="Choose the type, then type the number.">
+          <Controller
+            name="phonesRaw"
+            control={control}
+            render={({ field }) => (
+              <PhoneListEditor value={field.value ?? ""} onChange={field.onChange} error={errors.phonesRaw?.message} />
+            )}
+          />
+        </FormSection>
 
-        <section>
-          <h3 className="text-[15px] font-semibold text-[var(--admin-text-color,#0F172A)] mb-3 pb-2 border-b border-[var(--admin-border-color,#E2E8F0)]">Email Addresses</h3>
-          <AdminTextarea label="Emails (one per line: Label|Address|Type)" error={errors.emailsRaw?.message} placeholder={"Work|hem@v-chitra.com|work\nPersonal|hello@v-chitra.com|personal"} rows={3} {...register("emailsRaw")} />
-          <p className="text-[13px] text-[var(--admin-muted-color,#64748B)] -mt-2">Type options: <code>work</code> | <code>personal</code></p>
-        </section>
+        <FormSection title="Email Addresses" description="Choose the type, then type the email address.">
+          <Controller
+            name="emailsRaw"
+            control={control}
+            render={({ field }) => (
+              <EmailListEditor value={field.value ?? ""} onChange={field.onChange} error={errors.emailsRaw?.message} />
+            )}
+          />
+        </FormSection>
 
-        <section>
-          <h3 className="text-[15px] font-semibold text-[var(--admin-text-color,#0F172A)] mb-3 pb-2 border-b border-[var(--admin-border-color,#E2E8F0)]">Office &amp; Web</h3>
+        <FormSection title="Office &amp; Web" description="Address, website and social media links.">
           <div className="space-y-4">
             <AdminTextarea label="Office Address (multi-line)" error={errors.officeAddress?.message} placeholder={"Jhamsikhel, Lalitpur\nKathmandu, Nepal"} rows={2} {...register("officeAddress")} />
             <AdminInput label="Personal Website URL" error={errors.websiteUrl?.message} placeholder="https://v-chitra.com" {...register("websiteUrl")} />
-            <AdminTextarea label="Social Links (one per line: Label: URL)" error={errors.socialLinksRaw?.message} placeholder={"Linkedin: https://www.linkedin.com/in/name\nTwitter: https://twitter.com/name"} rows={3} {...register("socialLinksRaw")} />
+            <div>
+              <AdminLabel>Social Links</AdminLabel>
+              <Controller
+                name="socialLinksRaw"
+                control={control}
+                render={({ field }) => (
+                  <SocialListEditor value={field.value ?? ""} onChange={field.onChange} error={errors.socialLinksRaw?.message} />
+                )}
+              />
+            </div>
           </div>
-        </section>
+        </FormSection>
 
-        <section>
-          <h3 className="text-[15px] font-semibold text-[var(--admin-text-color,#0F172A)] mb-3 pb-2 border-b border-[var(--admin-border-color,#E2E8F0)]">Branding &amp; Card Customization</h3>
+        <FormSection title="Branding &amp; Card Customization" description="Logo, QR icon, colour and footer text.">
           <div className="space-y-4">
             <Controller
               name="cardLogoUrl"
@@ -312,7 +388,7 @@ function ContactCardFormModalInner({
                 <UploadField label="Card Top-Left Logo" value={field.value} onChange={field.onChange} error={errors.cardLogoUrl?.message} />
               )}
             />
-            <p className="text-[13px] text-[var(--admin-muted-color,#64748B)] -mt-2">Shown in the top-left of the contact card. Leave empty to use the global agency logo.</p>
+            <p className="text-[12px] text-[var(--admin-muted-color,#64748B)] -mt-3">Shown in the top-left of the contact card. Leave empty to use the global agency logo.</p>
             <Controller
               name="qrCenterIconUrl"
               control={control}
@@ -320,7 +396,7 @@ function ContactCardFormModalInner({
                 <UploadField label="QR Center Icon (PNG)" value={field.value} onChange={field.onChange} error={errors.qrCenterIconUrl?.message} />
               )}
             />
-            <p className="text-[13px] text-[var(--admin-muted-color,#64748B)] -mt-2">Embedded in the center of the QR code SVG. Leave empty to use the global agency logo.</p>
+            <p className="text-[12px] text-[var(--admin-muted-color,#64748B)] -mt-3">Embedded in the center of the QR code SVG. Leave empty to use the global agency logo.</p>
             <div>
               <Controller
                 name="cardBrandColor"
@@ -351,13 +427,13 @@ function ContactCardFormModalInner({
                 </p>
               )}
             </div>
-            <p className="text-[13px] text-[var(--admin-muted-color,#64748B)] -mt-2">Used for buttons, icons, role text, and section labels on the card. Default is #c08ab4.</p>
+            <p className="text-[12px] text-[var(--admin-muted-color,#64748B)] -mt-3">Used for buttons, icons, role text, and section labels on the card. Default is #c08ab4.</p>
             <div className="grid md:grid-cols-2 gap-4">
               <AdminInput label="Footer Text Line 1" error={errors.footerTextLine1?.message} placeholder="V-Chitra (defaults to site name)" {...register("footerTextLine1")} />
               <AdminInput label="Footer Text Line 2" error={errors.footerTextLine2?.message} placeholder="Powered by V-Chitra" {...register("footerTextLine2")} />
             </div>
           </div>
-        </section>
+        </FormSection>
       </form>
     </AdminModal>
     {ConfirmDialog}
@@ -373,6 +449,9 @@ export default function ContactCardsPage() {
   const [modalMode, setModalMode] = useState<"create" | "edit">("create");
   const [cardForm, setCardForm] = useState<ContactCardFormValues>(EMPTY_CARD_FORM);
   const [editingCardId, setEditingCardId] = useState<string | null>(null);
+  // Whether the card in the editor is a draft — decides between the
+  // "Publish" and "Save Changes" primary buttons.
+  const [editingIsDraft, setEditingIsDraft] = useState(false);
   const [dataVersion, setDataVersion] = useState(0);
 
   const [toast, setToast] = useState<{ msg: string; type: "success" | "error" } | null>(null);
@@ -387,6 +466,7 @@ export default function ContactCardsPage() {
   // standard content instead of a blank form.
   const [savedDefault, setSavedDefault] = useState<ContactCardFormValues | null>(null);
   const [prefilledFromDefault, setPrefilledFromDefault] = useState(false);
+  const [query, setQuery] = useState("");
 
   const load = useCallback(() => {
     setLoading(true);
@@ -395,6 +475,7 @@ export default function ContactCardsPage() {
       .then(async (r) => { const t = await r.text(); return t && t.trim() ? JSON.parse(t) : { ok: false }; })
       .then((c) => {
         if (c.ok) setCards(c.cards || []);
+        window.dispatchEvent(new Event("cc:cards-changed"));
         setLoading(false);
       })
       .catch(() => setLoading(false));
@@ -441,6 +522,7 @@ export default function ContactCardsPage() {
     setCardForm(savedDefault ? { ...EMPTY_CARD_FORM, ...savedDefault } : EMPTY_CARD_FORM);
     setPrefilledFromDefault(!!savedDefault);
     setEditingCardId(null);
+    setEditingIsDraft(false);
     setDataVersion((v) => v + 1);
     setShowModal(true);
   };
@@ -448,6 +530,7 @@ export default function ContactCardsPage() {
   const openEditModal = (card: ContactCard) => {
     setModalMode("edit");
     setEditingCardId(card.id);
+    setEditingIsDraft(card.isDraft);
     let phonesRaw = "";
     try {
       phonesRaw = (JSON.parse(card.phones || "[]") as Array<{ label?: string; number?: string; type?: string }>)
@@ -489,6 +572,21 @@ export default function ContactCardsPage() {
   };
 
   const closeModal = () => setShowModal(false);
+
+  // Opened from the Drafts page ("Continue editing"): /superadmin/contact-cards?edit=<id>
+  const editParamHandled = useRef(false);
+  useEffect(() => {
+    if (loading || editParamHandled.current) return;
+    editParamHandled.current = true;
+    const id = new URLSearchParams(window.location.search).get("edit");
+    if (!id) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    const card = cards.find((c) => c.id === id);
+    if (!card) return;
+    // Deferred to a macrotask so the effect body doesn't synchronously call setState.
+    const timer = window.setTimeout(() => openEditModal(card), 0);
+    return () => window.clearTimeout(timer);
+  }, [loading, cards]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Default card template handlers ──────────────────────────────────
   // The template is the current form content WITHOUT the name: every card
@@ -591,101 +689,19 @@ export default function ContactCardsPage() {
 
   if (loading) return <AdminLoading variant={viewMode === "list" ? "table" : "cards"} />;
 
-  const cardColumns: AdminTableColumn<ContactCard>[] = [
-    {
-      key: "member",
-      header: "Team Member",
-      width: "240px",
-      render: (card) => (
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-lg overflow-hidden bg-[var(--admin-border-soft,#F1F5F9)] flex items-center justify-center flex-shrink-0">
-            {card.avatar ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={card.avatar} alt={card.name} className="w-full h-full object-cover" />
-            ) : (
-              <UserRound size={16} className="text-[var(--admin-muted-color,#64748B)]" />
-            )}
-          </div>
-          <div className="min-w-0">
-            <p className="text-[14px] font-semibold text-[var(--admin-text-color,#0F172A)] truncate">{card.name}</p>
-            <p className="text-[12px] text-[var(--admin-muted-color,#64748B)] truncate">{card.role}</p>
-          </div>
-        </div>
-      ),
-    },
-    {
-      key: "qr",
-      header: "QR",
-      width: "76px",
-      render: (card) => (
-        <div className="w-11 h-11 bg-white border border-[var(--admin-border-color,#E2E8F0)] rounded-lg p-0.5 flex items-center justify-center">
-          {qrThumbs[card.id] ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={qrThumbs[card.id]} alt="QR preview" className="w-full h-full" />
-          ) : (
-            <QrCode size={18} className="text-[var(--admin-muted-color,#64748B)]" />
-          )}
-        </div>
-      ),
-    },
-    {
-      key: "url",
-      header: "Short URL",
-      render: (card) => (
-        <div className="flex items-center gap-1.5 min-w-0 max-w-sm">
-          <code className="text-[12px] text-[var(--admin-text-color,#0F172A)] bg-[var(--admin-bg-soft,#F8FAFC)] border border-[var(--admin-border-color,#E2E8F0)] rounded-md px-2 py-1 truncate font-mono flex-1">
-            {getShortUrl(card)}
-          </code>
-          <AdminIconAction
-            size="sm"
-            tooltip={copiedId === card.id ? "Copied short URL" : "Copy short URL"}
-            tone={copiedId === card.id ? "success" : "default"}
-            onClick={() => handleCopyUrl(card)}
-          >
-            {copiedId === card.id ? <Check /> : <Copy />}
-          </AdminIconAction>
-        </div>
-      ),
-    },
-    {
-      key: "created",
-      header: "Created",
-      width: "120px",
-      render: (card) => (
-        <span className="text-[13px] text-[var(--admin-muted-color,#64748B)] whitespace-nowrap">
-          {new Date(card.createdAt).toLocaleDateString()}
-        </span>
-      ),
-    },
-    {
-      key: "actions",
-      header: "Actions",
-      align: "right",
-      width: "180px",
-      render: (card) => (
-        <AdminActionGroup>
-          <AdminIconAction tooltip="Edit contact card details" tone="primary" onClick={() => openEditModal(card)}>
-            <Pencil />
-          </AdminIconAction>
-          <AdminIconAction tooltip="Download QR code as SVG" onClick={() => handleDownloadQr(card)}>
-            <Download />
-          </AdminIconAction>
-          <AdminIconLink href={getShortUrl(card)} external tooltip="Open public digital card" tone="primary">
-            <LinkIcon />
-          </AdminIconLink>
-          <AdminIconAction tooltip="Delete contact card" tone="danger" onClick={() => handleDelete(card.id, card.name)}>
-            <Trash2 />
-          </AdminIconAction>
-        </AdminActionGroup>
-      ),
-    },
-  ];
+  // Published cards drive the main list; drafts get their own panel below.
+  const publishedCards = cards.filter((c) => !c.isDraft);
+  const draftCards = cards.filter((c) => c.isDraft);
+  const q = query.trim().toLowerCase();
+  const visibleCards = q
+    ? publishedCards.filter((c) => `${c.name} ${c.role} ${c.organization || ""}`.toLowerCase().includes(q))
+    : publishedCards;
 
   return (
     <>
       <AdminPageHeader
         title="Contact Cards"
-        description="Create + manage hidden, shareable contact cards. Each card has a unique URL + QR code. Edit all contact info directly from here."
+        description="Create digital contact cards, share them with a link or QR code, and keep every detail up to date."
         action={
           <div className="flex items-center gap-2">
             <AdminViewModeToggle value={viewMode} onChange={setViewMode} gridTooltip="Detailed card view" listTooltip="Table view" />
@@ -694,16 +710,68 @@ export default function ContactCardsPage() {
         }
       />
 
+      {cards.length > 0 && (
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+            <div className="rounded-2xl border border-[var(--admin-border-color,#E2E8F0)] bg-white p-5 flex items-center gap-4 ">
+              <div className="w-12 h-12 rounded-xl bg-[var(--admin-primary,#003CBE)]/[0.08] flex items-center justify-center">
+                <QrCode size={22} className="text-[var(--admin-primary,#003CBE)]" />
+              </div>
+              <div>
+                <p className="text-[26px] font-bold leading-none text-[var(--admin-text-color,#0F172A)]">{cards.length}</p>
+                <p className="text-[13px] text-[var(--admin-muted-color,#64748B)] mt-1">Total cards</p>
+              </div>
+            </div>
+            <div className="rounded-2xl border border-[var(--admin-border-color,#E2E8F0)] bg-white p-5 flex items-center gap-4 ">
+              <div className="w-12 h-12 rounded-xl bg-emerald-50 flex items-center justify-center">
+                <Globe size={22} className="text-emerald-600" />
+              </div>
+              <div>
+                <p className="text-[26px] font-bold leading-none text-[var(--admin-text-color,#0F172A)]">{publishedCards.length}</p>
+                <p className="text-[13px] text-[var(--admin-muted-color,#64748B)] mt-1">Live &amp; shareable</p>
+              </div>
+            </div>
+            <NextLink
+              href="/superadmin/drafts"
+              className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-5 flex items-center gap-4 hover:bg-slate-100 transition-colors"
+            >
+              <div className="w-12 h-12 rounded-xl bg-slate-200 flex items-center justify-center">
+                <FolderOpen size={22} className="text-slate-500" />
+              </div>
+              <div className="flex-1">
+                <p className="text-[26px] font-bold leading-none text-slate-600">{draftCards.length}</p>
+                <p className="text-[13px] text-slate-500 mt-1">Drafts waiting</p>
+              </div>
+              <span className="text-[13px] font-medium text-[var(--admin-primary,#003CBE)]">Open →</span>
+            </NextLink>
+          </div>
+
+          <div className="relative mb-5 max-w-md">
+            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--admin-muted-soft,#94A3B8)] pointer-events-none" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search by name or role…"
+              aria-label="Search contact cards"
+              className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-[var(--admin-border-color,#E2E8F0)] bg-white text-[14px] text-[var(--admin-text-color,#0F172A)] placeholder-[var(--admin-muted-soft,#94A3B8)] focus:outline-none focus:ring-2 focus:ring-[var(--admin-primary,#003CBE)]/15 focus:border-[var(--admin-primary,#003CBE)]/40"
+            />
+          </div>
+        </>
+      )}
+
       {cards.length === 0 ? (
-        <AdminEmptyState icon={QrCode} message="No contact cards yet. Click 'New Contact Card' to create one." />
+        <AdminEmptyState icon={QrCode} message="No contact cards yet. Click 'New Contact Card' to create one — or 'Save draft' in the editor to come back later." />
+      ) : publishedCards.length === 0 ? (
+        <AdminEmptyState icon={QrCode} message="No published cards yet — your drafts are in Drafts (left menu)." />
+      ) : visibleCards.length === 0 ? (
+        <AdminEmptyState icon={Search} message={`No cards match "${query.trim()}"`} />
       ) : viewMode === "list" ? (
-        <AdminTable rows={cards} columns={cardColumns} getRowKey={(c) => c.id} />
-      ) : (
-        <div className="space-y-4">
-          {cards.map((card) => (
-            <div key={card.id} className={`${ADMIN_CARD_ITEM_CLASS} p-4 flex flex-col xl:flex-row xl:items-center gap-4`}>
-              <div className="flex items-center gap-3 xl:w-64">
-                <div className="w-14 h-14 rounded-lg overflow-hidden bg-[var(--admin-border-soft,#F1F5F9)] flex items-center justify-center flex-shrink-0">
+        <div className="rounded-2xl border border-[var(--admin-border-color,#E2E8F0)] bg-white  divide-y divide-[var(--admin-border-color,#E2E8F0)] overflow-hidden">
+          {visibleCards.map((card) => (
+            <div key={card.id} className="flex flex-col lg:flex-row lg:items-center gap-4 px-5 py-4 hover:bg-slate-50/70 transition-colors">
+              <div className="flex items-center gap-3.5 lg:w-72 min-w-0">
+                <div className="w-12 h-12 rounded-full overflow-hidden bg-[var(--admin-border-soft,#F1F5F9)] flex items-center justify-center flex-shrink-0">
                   {card.avatar ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={card.avatar} alt={card.name} className="w-full h-full object-cover" />
@@ -711,69 +779,139 @@ export default function ContactCardsPage() {
                     <UserRound size={20} className="text-[var(--admin-muted-color,#64748B)]" />
                   )}
                 </div>
-                <div className="min-w-0 flex-1">
-                  <h3 className="font-semibold text-[var(--admin-text-color,#0F172A)] truncate" style={{ fontSize: "1rem" }}>{card.name}</h3>
-                  <p className="text-[14px] text-[var(--admin-muted-color,#64748B)] truncate">{card.role}</p>
+                <div className="min-w-0">
+                  <p className="text-[15px] font-semibold text-[var(--admin-text-color,#0F172A)] truncate">{card.name}</p>
+                  <p className="text-[13px] text-[var(--admin-muted-color,#64748B)] truncate">{card.role || "No role added"}</p>
                 </div>
               </div>
 
-              <div className="xl:w-28 xl:h-28 w-20 h-20 bg-white border border-[var(--admin-border-color,#E2E8F0)] rounded-lg p-1 flex items-center justify-center flex-shrink-0">
-                {qrThumbs[card.id] ? <img src={qrThumbs[card.id]} alt="QR preview" className="w-full h-full" /> : <QrCode size={32} className="text-[var(--admin-muted-color,#64748B)]" />}
+              <div className="w-14 h-14 rounded-lg border border-[var(--admin-border-color,#E2E8F0)] bg-white p-1 flex items-center justify-center flex-shrink-0">
+                {qrThumbs[card.id] ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={qrThumbs[card.id]} alt="QR code" className="w-full h-full" />
+                ) : (
+                  <QrCode size={22} className="text-[var(--admin-muted-color,#64748B)]" />
+                )}
               </div>
 
-              <div className="flex-1 min-w-0">
-                <AdminLabel>Short URL (share or print on QR)</AdminLabel>
-                <div className="flex items-center gap-2 mt-1">
-                  <code className="text-[13px] text-[var(--admin-text-color,#0F172A)] bg-[var(--admin-bg-soft,#F8FAFC)] border border-[var(--admin-border-color,#E2E8F0)] rounded-lg px-2 py-1.5 flex-1 truncate font-mono">{getShortUrl(card)}</code>
-                  <AdminIconAction
-                    tooltip={copiedId === card.id ? "Copied short URL" : "Copy short URL"}
-                    tone={copiedId === card.id ? "success" : "default"}
-                    onClick={() => handleCopyUrl(card)}
-                    className="border border-[var(--admin-border-color,#E2E8F0)] bg-white flex-shrink-0"
-                  >
-                    {copiedId === card.id ? <Check /> : <Copy />}
+              <div className="flex items-center gap-2 flex-1 min-w-0">
+                <code className="text-[13px] text-[var(--admin-text-secondary,#334155)] bg-[var(--admin-bg,#F4F6FB)] rounded-lg px-3 py-2 flex-1 truncate font-mono">
+                  {getShortUrl(card)}
+                </code>
+                <AdminIconAction
+                  tooltip={copiedId === card.id ? "Copied!" : "Copy link"}
+                  tone={copiedId === card.id ? "success" : "default"}
+                  onClick={() => handleCopyUrl(card)}
+                  className="flex-shrink-0"
+                >
+                  {copiedId === card.id ? <Check /> : <Copy />}
+                </AdminIconAction>
+              </div>
+
+              <div className="flex items-center gap-2 flex-shrink-0">
+                <AdminButton onClick={() => openEditModal(card)}>
+                  <Pencil size={14} /> Edit
+                </AdminButton>
+                <AdminActionGroup>
+                  <AdminIconAction tooltip="Download QR code" onClick={() => handleDownloadQr(card)}>
+                    <Download />
                   </AdminIconAction>
-                </div>
-                <details className="mt-1.5">
-                  <summary className="text-[11px] text-[var(--admin-muted-color,#64748B)] cursor-pointer hover:text-[var(--admin-text-color,#0F172A)] outline-none">Show long URL (with sharer_id secret)</summary>
-                  <code className="text-[11px] text-[var(--admin-muted-color,#64748B)] bg-[var(--admin-bg-soft,#F8FAFC)] border border-[var(--admin-border-color,#E2E8F0)] rounded px-1.5 py-1 mt-1 block font-mono break-all">{getLongUrl(card)}</code>
-                </details>
-                <p className="text-[12px] text-[var(--admin-muted-color,#64748B)] mt-1.5">Created {new Date(card.createdAt).toLocaleDateString()}.</p>
-              </div>
-
-              <div className="flex items-center gap-2 flex-shrink-0 flex-wrap">
-                <AdminTooltip content="Edit contact card details">
-                  <AdminButton variant="secondary" onClick={() => openEditModal(card)}>
-                    <Pencil size={14} /> Edit
-                  </AdminButton>
-                </AdminTooltip>
-                <AdminTooltip content="Copy short URL">
-                  <AdminButton variant="secondary" onClick={() => handleCopyUrl(card)}>
-                    <Copy size={14} /> Copy
-                  </AdminButton>
-                </AdminTooltip>
-                <AdminTooltip content="Download QR code as SVG">
-                  <AdminButton variant="secondary" onClick={() => handleDownloadQr(card)}>
-                    <Download size={14} /> QR SVG
-                  </AdminButton>
-                </AdminTooltip>
-                <AdminActionGroup className="ml-0.5">
-                  <AdminIconLink
-                    href={getShortUrl(card)}
-                    external
-                    tooltip="Open public digital card"
-                    tone="primary"
-                  >
+                  <AdminIconLink href={getShortUrl(card)} external tooltip="Open public card" tone="primary">
                     <LinkIcon />
                   </AdminIconLink>
-                  <AdminIconAction
-                    tooltip="Delete contact card"
-                    tone="danger"
-                    onClick={() => handleDelete(card.id, card.name)}
-                  >
+                  <AdminIconAction tooltip="Delete contact card" tone="danger" onClick={() => handleDelete(card.id, card.name)}>
                     <Trash2 />
                   </AdminIconAction>
                 </AdminActionGroup>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="grid gap-5 md:grid-cols-2 2xl:grid-cols-3">
+          {visibleCards.map((card) => (
+            <div
+              key={card.id}
+              className="flex flex-col rounded-2xl border border-[var(--admin-border-color,#E2E8F0)] bg-[var(--admin-card-bg,#FFF)]  hover:border-[var(--admin-primary,#003CBE)]/40 transition-colors"
+            >
+              {/* Who */}
+              <div className="flex items-center gap-4 p-5">
+                <div className="w-16 h-16 rounded-full overflow-hidden bg-[var(--admin-border-soft,#F1F5F9)] flex items-center justify-center flex-shrink-0">
+                  {card.avatar ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={card.avatar} alt={card.name} className="w-full h-full object-cover" />
+                  ) : (
+                    <UserRound size={24} className="text-[var(--admin-muted-color,#64748B)]" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-[17px] font-semibold text-[var(--admin-text-color,#0F172A)] truncate">{card.name}</h3>
+                  <p className="text-[14px] text-[var(--admin-muted-color,#64748B)] truncate">{card.role || "No role added"}</p>
+                </div>
+                <AdminActionGroup>
+                  <AdminIconAction tooltip="Delete contact card" tone="danger" onClick={() => handleDelete(card.id, card.name)}>
+                    <Trash2 />
+                  </AdminIconAction>
+                </AdminActionGroup>
+              </div>
+
+              {/* QR + share link */}
+              <div className="flex items-center gap-4 px-5 pb-5">
+                <div className="w-28 h-28 bg-white border border-[var(--admin-border-color,#E2E8F0)] rounded-xl p-1.5 flex items-center justify-center flex-shrink-0">
+                  {qrThumbs[card.id] ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={qrThumbs[card.id]} alt="QR code" className="w-full h-full" />
+                  ) : (
+                    <QrCode size={32} className="text-[var(--admin-muted-color,#64748B)]" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[12px] font-medium uppercase tracking-wide text-[var(--admin-muted-color,#64748B)] mb-1.5">Share link</p>
+                  <div className="flex items-center gap-2">
+                    <code className="text-[13px] text-[var(--admin-text-color,#0F172A)] bg-[var(--admin-bg-soft,#F8FAFC)] border border-[var(--admin-border-color,#E2E8F0)] rounded-lg px-2.5 py-2 flex-1 truncate font-mono">
+                      {getShortUrl(card)}
+                    </code>
+                    <AdminIconAction
+                      tooltip={copiedId === card.id ? "Copied!" : "Copy link"}
+                      tone={copiedId === card.id ? "success" : "default"}
+                      onClick={() => handleCopyUrl(card)}
+                      className="border border-[var(--admin-border-color,#E2E8F0)] bg-white flex-shrink-0"
+                    >
+                      {copiedId === card.id ? <Check /> : <Copy />}
+                    </AdminIconAction>
+                  </div>
+                  <details className="mt-2">
+                    <summary className="text-[12px] text-[var(--admin-muted-color,#64748B)] cursor-pointer hover:text-[var(--admin-text-color,#0F172A)] outline-none">
+                      Show long link (with secret code)
+                    </summary>
+                    <code className="text-[11px] text-[var(--admin-muted-color,#64748B)] bg-[var(--admin-bg-soft,#F8FAFC)] border border-[var(--admin-border-color,#E2E8F0)] rounded px-1.5 py-1 mt-1.5 block font-mono break-all">
+                      {getLongUrl(card)}
+                    </code>
+                  </details>
+                </div>
+              </div>
+
+              {/* Actions */}
+              <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-[var(--admin-border-color,#E2E8F0)] bg-[var(--admin-border-soft,#F1F5F9)]/50 rounded-b-2xl px-5 py-3.5">
+                <AdminButton onClick={() => openEditModal(card)}>
+                  <Pencil size={14} /> Edit
+                </AdminButton>
+                <AdminButton variant="secondary" onClick={() => handleDownloadQr(card)}>
+                  <Download size={14} /> Download QR
+                </AdminButton>
+                <AdminTooltip content="Open the public digital card">
+                  <a
+                    href={getShortUrl(card)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-[13px] font-medium text-[var(--admin-primary,#003CBE)] hover:bg-[var(--admin-primary,#003CBE)]/[0.06] transition-colors"
+                  >
+                    <LinkIcon size={14} /> Open card
+                  </a>
+                </AdminTooltip>
+                <span className="ml-auto text-[12px] text-[var(--admin-muted-color,#64748B)]">
+                  Created {new Date(card.createdAt).toLocaleDateString()}
+                </span>
               </div>
             </div>
           ))}
@@ -784,6 +922,7 @@ export default function ContactCardsPage() {
         open={showModal}
         mode={modalMode}
         editingCardId={editingCardId}
+        editingIsDraft={editingIsDraft}
         initialValues={cardForm}
         dataVersion={dataVersion}
         prefilledFromDefault={modalMode === "create" && prefilledFromDefault}

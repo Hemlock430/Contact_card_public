@@ -26,6 +26,14 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// ── MySQL/MariaDB type notes ───────────────────────────────────────────────
+//  • Prisma maps String to VARCHAR(191) by default — safe for every indexed
+//    / unique column under utf8mb4 (191 × 4 bytes = 764 < 767-byte index cap).
+//  • Free-form content (URLs, JSON arrays, user agents, the default-card
+//    template) is declared @db.Text → LONGTEXT, so length never truncates.
+//  • No native enums or arrays are used; JSON-ish values are stored as text
+//    so the same code runs on MySQL and MariaDB (Hostinger) unchanged.
+
 // ── Auth ────────────────────────────────────────────────────────────────────
 
 model AdminUser {
@@ -37,8 +45,9 @@ model AdminUser {
   active               Boolean      @default(true)
   mustChangePassword   Boolean      @default(true)
   profileImage         String?      @db.Text
-  twoFactorSecret      String?      @db.Text
+  twoFactorSecret      String?
   twoFactorEnabled     Boolean      @default(false)
+  // JSON array of hashed backup codes — stored as text, can exceed 191 chars.
   twoFactorBackupCodes String?      @db.Text
   createdAt            DateTime     @default(now())
   updatedAt            DateTime     @updatedAt
@@ -52,9 +61,9 @@ model Session {
   id           String    @id @default(cuid())
   adminUserId  String
   token        String    @unique
-  browser      String    @db.VarChar(255)
-  device       String    @db.VarChar(255)
-  os           String    @db.VarChar(255)
+  browser      String
+  device       String
+  os           String
   ipAddress    String?
   loginAt      DateTime  @default(now())
   lastActiveAt DateTime  @default(now())
@@ -95,31 +104,40 @@ model ContactCard {
   // Free-text team member name (shown as the card headline + used for the
   // short URL slug and the vCard file name).
   name        String
+  // Draft flag: drafts are work-in-progress cards. They live in the same
+  // table but are excluded everywhere public — the card page, the vCard
+  // route and the /c + /q QR redirects treat a draft as "not found". The
+  // admin manages them from the Drafts panel on the Contact Cards page.
+  isDraft     Boolean  @default(false)
   role        String   @default("")
   // URL-safe code used in the path: /contact/{code}
   // Auto-generated as `<name-slug>_<8-char-hex>` (e.g. "hem_723ea7cb").
   code        String   @unique
   // Random 12-char hex string required as ?sharer_id=... — the second secret.
   sharerId    String   @unique
-  // Public content
-  avatar         String?  @db.Text
-  bio            String   @db.Text
+  // Public content — every free-form field is TEXT (LONGTEXT) so nothing
+  // is silently truncated by MySQL's VARCHAR(191) default. NOTE: MySQL
+  // forbids DEFAULT values on TEXT columns, so these fields carry no
+  // database default — every write path (lib/contact-card-fields.ts) always
+  // supplies an explicit value ("", "[]" or the entered content).
+  avatar         String?      @db.Text
+  bio            String       @db.Text
   // JSON arrays:
   //   phones: [{ label, number, type: "mobile"|"whatsapp"|"office" }]
   //   emails: [{ label, address, type: "work"|"personal" }]
   //   socialLinks: [{ label, href }]
-  phones         String   @db.Text
-  emails         String   @db.Text
-  officeAddress  String?  @db.Text
-  websiteUrl     String?  @db.Text
-  socialLinks    String   @db.Text
+  phones         String       @db.Text
+  emails         String       @db.Text
+  officeAddress  String?      @db.Text
+  websiteUrl     String?      @db.Text
+  socialLinks    String       @db.Text
   // Branding
-  organization     String?
-  cardLogoUrl      String? @db.Text
-  qrCenterIconUrl  String? @db.Text
+  organization     String?    @db.Text
+  cardLogoUrl      String?    @db.Text
+  qrCenterIconUrl  String?    @db.Text
   cardBrandColor   String?
-  footerTextLine1  String? @db.VarChar(500)
-  footerTextLine2  String? @db.VarChar(500)
+  footerTextLine1  String?    @db.Text
+  footerTextLine2  String?    @db.Text
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -135,7 +153,8 @@ model PasswordReset {
   expiresAt DateTime
   usedAt    DateTime?
   ipAddress String?
-  userAgent String? @db.Text
+  // Raw browser user-agent — can exceed 191 chars, so TEXT.
+  userAgent String?   @db.Text
 
   @@index([email])
   @@index([expiresAt])
@@ -153,6 +172,7 @@ model SiteSettings {
   id            String   @id @default("default")
   siteName      String   @default("V-Chitra")
   studioLogoUrl String?  @db.Text
-  defaultCard   String?  @db.LongText
+  // JSON snapshot of the default card template — TEXT (LONGTEXT).
+  defaultCard   String?  @db.Text
   updatedAt     DateTime @updatedAt
 }

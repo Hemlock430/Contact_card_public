@@ -85,10 +85,15 @@ export async function POST(req: Request) {
 
   // Server configuration only — identical for a matching and a non-matching address.
   const smtpConfigured = isEmailConfigured();
+  // LOCAL DEVELOPMENT ONLY: with no email set up, hand the reset link straight
+  // back to the page so the admin can reset without any command-line tool.
+  // Never set in production (NODE_ENV !== "development") or on a real domain.
+  let devResetUrl: string | undefined;
   const genericResponse = () =>
     NextResponse.json({
       ok: true,
       smtpConfigured,
+      ...(devResetUrl ? { devResetUrl } : {}),
       expiresInMinutes: RESET_TTL_MINUTES,
       message: smtpConfigured ? GENERIC_MESSAGE : NO_SMTP_MESSAGE,
     });
@@ -125,6 +130,16 @@ export async function POST(req: Request) {
       const resetUrl = `${siteUrl}/superadmin/reset-password?token=${plainToken}`;
 
       if (!smtpConfigured) {
+        let isLocalhost = false;
+        try {
+          const h = new URL(siteUrl).hostname;
+          isLocalhost = h === "localhost" || h === "127.0.0.1" || h === "[::1]";
+        } catch {
+          isLocalhost = false;
+        }
+        if (process.env.NODE_ENV === "development" && isLocalhost) {
+          devResetUrl = resetUrl;
+        }
         // Never expose the reset URL in the response — it would land in the
         // browser network tab and server access logs. Point the admin at the
         // CLI recovery path instead.

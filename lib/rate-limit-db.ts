@@ -1,18 +1,26 @@
 /**
- * Part 7 — database-backed persistent rate limiting (MySQL/MariaDB via Prisma).
+ * MySQL/MariaDB-backed persistent rate limiting.
  *
  * Replaces the in-memory `new Map()` rate limiters scattered across
  * API routes. This implementation uses a dedicated Prisma model
  * (RateLimitEntry) for persistence — survives server restarts and
- * works across multiple server instances (since they share the same
- * SQLite database).
+ * works across multiple server instances (they share the same database).
  *
- * If the RateLimitEntry table doesn't exist yet (fresh install), it
- * gracefully falls back to in-memory rate limiting so the app doesn't
- * crash on first boot.
+ * Everything runs through Prisma's ORM API (no raw SQL): the previous
+ * implementation used PostgreSQL `INSERT ... ON CONFLICT ... RETURNING`
+ * with double-quoted identifiers, which MySQL/MariaDB reject. The rewrite
+ * below is dialect-agnostic and works on MySQL, MariaDB, PostgreSQL and
+ * SQLite alike — atomicity is preserved with row-scoped `updateMany` /
+ * `update({ count: { increment: 1 } })` statements instead of a single
+ * upsert statement.
+ *
+ * If the RateLimitEntry table doesn't exist yet (fresh install) or the
+ * database is unreachable, it gracefully falls back to in-memory rate
+ * limiting so the app doesn't crash on first boot.
  */
 
 import { db } from "./db";
+import { describeDbError } from "./db";
 
 // In-memory fallback (used if the DB table doesn't exist)
 const memoryLimiter = new Map<string, { count: number; windowStart: number }>();
@@ -42,10 +50,16 @@ export async function checkRateLimit(
   // Check DB availability once
   if (!dbChecked) {
     try {
-      // Verify the RateLimitEntry table exists in the connected database.
+      // Any cheap ORM round-trip proves both "database reachable" and
+      // "RateLimitEntry table exists" — dialect-agnostic (no raw SQL).
       await db.rateLimitEntry.findFirst({ select: { id: true } });
       useDb = true;
-    } catch {
+    } catch (err) {
+      // Table missing (fresh install) or DB unreachable → memory fallback.
+      // Server-side diagnostic only: the error CLASS, never the message
+      // (messages can embed connection details) and never user data.
+      const { name, code } = describeDbError(err);
+      console.warn(`[rate-limit] DB unavailable, using in-memory fallback (type=${name}${code ? ` code=${code}` : ""})`);
       useDb = false;
     }
     dbChecked = true;
@@ -53,23 +67,50 @@ export async function checkRateLimit(
 
   if (useDb) {
     try {
-      // Drop this key's counter if its window already expired.
-      await db.rateLimitEntry.deleteMany({
-        where: { key, windowStart: { lt: windowStart } },
-      });
-
-      // Atomic upsert + increment (portable: works on MySQL/MariaDB and
-      // PostgreSQL; no raw SQL). If the row was just deleted above, a fresh
-      // one starts at count 1 with a new window.
       const nowDate = new Date(now);
-      const entry = await db.rateLimitEntry.upsert({
-        where: { key },
-        create: { key, count: 1, windowStart: nowDate },
-        update: { count: { increment: 1 } },
-        select: { count: true, windowStart: true },
+
+      // Step 1 — atomically reset the counter when its window has expired.
+      // updateMany compiles to a single row-scoped UPDATE: no read-modify-
+      // write race, and no dialect-specific upsert syntax needed.
+      const reset = await db.rateLimitEntry.updateMany({
+        where: { key, windowStart: { lt: windowStart } },
+        data: { count: 1, windowStart: nowDate },
       });
 
-      const entryStart = new Date(entry.windowStart).getTime();
+      if (reset.count === 0) {
+        // Step 2 — the row is either in-window or doesn't exist yet.
+        // `count: { increment: 1 }` stays atomic inside the database.
+        try {
+          await db.rateLimitEntry.update({
+            where: { key },
+            data: { count: { increment: 1 } },
+          });
+        } catch (err) {
+          // P2025 = "record not found" → first hit for this key. Create it;
+          // if a concurrent request wins the INSERT (P2002 unique violation)
+          // its row is already counted — both paths converge on step 3.
+          if ((err as { code?: string }).code === "P2025") {
+            try {
+              await db.rateLimitEntry.create({
+                data: { key, count: 1, windowStart: nowDate },
+              });
+            } catch (createErr) {
+              if ((createErr as { code?: string }).code !== "P2002") throw createErr;
+            }
+          } else {
+            throw err;
+          }
+        }
+      }
+
+      // Step 3 — read back the authoritative row (the equivalent of the
+      // old RETURNING clause).
+      const entry = await db.rateLimitEntry.findUnique({ where: { key } });
+      if (!entry) {
+        throw new Error("rate limit row missing after upsert");
+      }
+
+      const entryStart = entry.windowStart.getTime();
       const inWindow = now - entryStart <= windowMs;
 
       if (!inWindow) {
@@ -84,20 +125,20 @@ export async function checkRateLimit(
 
       return { allowed: true, remaining: Math.max(0, maxAttempts - entry.count) };
     } catch (err) {
-      // Only fall back to in-memory on connection-class errors. A P2002
-      // (unique constraint) on the previous INSERT path used to permanently
-      // disable DB-based rate limiting for the entire process lifetime,
-      // effectively turning the limiter off — that was a security bug.
-      const msg = (err as Error)?.message ?? "";
-      const code = (err as { code?: string })?.code ?? "";
+      // Only fall back to in-memory on connection-class errors — a missing
+      // table or a one-off constraint race must not permanently disable
+      // DB-based rate limiting (that was a security bug in an earlier build).
+      const { name, code } = describeDbError(err);
       const isConnectionError =
         code === "P1001" ||
         code === "P1010" ||
-        /can't reach database|connection|ECONNREFUSED/i.test(msg);
+        /can't reach database|ECONNREFUSED|ETIMEDOUT/i.test(name);
       if (isConnectionError) {
         useDb = false;
+        console.warn(`[rate-limit] DB connection lost, using in-memory fallback (type=${name} code=${code})`);
+      } else {
+        console.error(`[rate-limit] rate-limit DB error, one-off memory fallback (type=${name} code=${code})`);
       }
-      // Non-connection errors (e.g. ON CONFLICT mismatch) fall through to in-memory.
     }
   }
 
@@ -127,6 +168,6 @@ export async function resetRateLimit(identifier: string, action: string): Promis
   if (useDb) {
     try {
       await db.rateLimitEntry.deleteMany({ where: { key } });
-    } catch { /* ignore */ }
+    } catch { /* ignore — the in-memory key is already cleared */ }
   }
 }

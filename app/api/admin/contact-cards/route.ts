@@ -38,7 +38,11 @@ export async function POST(req: Request) {
     }
     const data = buildCardData(b);
 
-    if (!data.name) {
+    // Drafts are work-in-progress saves — the name (and everything else)
+    // may still be empty. Only finished cards require the name.
+    const isDraft = b.isDraft === true;
+
+    if (!data.name && !isDraft) {
       return NextResponse.json({ ok: false, error: "Team member name is required" }, { status: 400 });
     }
 
@@ -59,6 +63,7 @@ export async function POST(req: Request) {
     const card = await db.contactCard.create({
       data: {
         ...data,
+        isDraft,
         code: finalCode,
         sharerId: finalSharerId,
       },

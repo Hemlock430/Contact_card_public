@@ -40,9 +40,9 @@ const cssVars = `
       --admin-muted-soft: #94A3B8;
 
       /* Surfaces */
-      --admin-border-color: #E2E8F0;
+      --admin-border-color: #DCE2EE;
       --admin-border-soft: #F1F5F9;
-      --admin-bg: #F8FAFC;
+      --admin-bg: #F4F6FB;
       --admin-card-bg: #FFFFFF;
       --admin-sidebar-bg: #FFFFFF;
       --admin-sidebar-active: #003CBE;
@@ -67,15 +67,15 @@ const cssVars = `
 
       /* Radii */
       --admin-radius-sm: 6px;
-      --admin-radius-md: 8px;
-      --admin-radius-lg: 12px;
-      --admin-radius-xl: 16px;
+      --admin-radius-md: 10px;
+      --admin-radius-lg: 14px;
+      --admin-radius-xl: 20px;
 
       /* Shadows */
-      --admin-shadow-xs: 0 1px 2px 0 rgba(15, 23, 42, 0.04);
-      --admin-shadow-sm: 0 1px 3px 0 rgba(15, 23, 42, 0.06), 0 1px 2px -1px rgba(15, 23, 42, 0.04);
-      --admin-shadow-md: 0 4px 6px -1px rgba(15, 23, 42, 0.06), 0 2px 4px -2px rgba(15, 23, 42, 0.04);
-      --admin-shadow-lg: 0 10px 15px -3px rgba(15, 23, 42, 0.06), 0 4px 6px -4px rgba(15, 23, 42, 0.04);
+      --admin-shadow-xs: 0 0 #0000;
+      --admin-shadow-sm: 0 0 #0000;
+      --admin-shadow-md: 0 0 #0000;
+      --admin-shadow-lg: 0 0 #0000;
       --admin-shadow-focus: 0 0 0 3px var(--admin-primary-ring);
     }
 

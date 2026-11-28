@@ -21,9 +21,9 @@ export {
 
 export function AdminPageHeader({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
   return (
-    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between mb-6 sm:mb-8 lg:mb-10 gap-3 sm:gap-4">
+    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between mb-6 sm:mb-7 gap-3 sm:gap-4">
       <div className="min-w-0">
-        <h1 className="text-[22px] sm:text-[26px] font-semibold text-[var(--admin-text-color,#0F172A)] leading-[1.2] tracking-tight">{title}</h1>
+        <h1 className="text-[24px] sm:text-[28px] font-bold text-[var(--admin-text-color,#0F172A)] leading-[1.2] tracking-tight">{title}</h1>
         {description && <p className="mt-1.5 sm:mt-2 text-[14px] text-[var(--admin-muted-color,#64748B)] leading-relaxed max-w-2xl">{description}</p>}
       </div>
       {action && <div className="flex-shrink-0 flex flex-wrap items-center gap-2">{action}</div>}

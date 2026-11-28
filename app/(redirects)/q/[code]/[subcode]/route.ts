@@ -16,7 +16,7 @@ import { buildCardUrl, findCardByShortCode, normalizeShortCode } from "@/lib/con
 export const dynamic = "force-dynamic";
 
 export async function GET(
-  _req: Request,
+  req: Request,
   { params }: { params: Promise<{ code: string; subcode: string }> }
 ) {
   const { subcode } = await params;
@@ -37,10 +37,10 @@ export async function GET(
   }
 
   if (!card) {
-    return new NextResponse(
-      "Contact card not found. The QR code may have expired or been deleted.",
-      { status: 404, headers: { "Content-Type": "text/plain" } }
-    );
+    // Card not found — send the visitor to the designed "card not found" page
+    // (a plain-text 404 looks broken to someone who just scanned a QR code).
+    const site = (process.env.NEXT_PUBLIC_SITE_URL || new URL(req.url).origin).replace(/\/+$/, "");
+    return NextResponse.redirect(`${site}/card-not-found`, 302);
   }
 
   return NextResponse.redirect(buildCardUrl(card), 302);

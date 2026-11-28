@@ -330,6 +330,7 @@ export default function ProfilePage() {
                   render={({ field }) => (
                     <UploadField
                       label="Profile Photo"
+                      showPreview={false}
                       value={field.value}
                       onChange={(url) => field.onChange(url)}
                       error={errors.profileImage?.message}
@@ -364,7 +365,7 @@ export default function ProfilePage() {
       </form>
 
       {/* ── Change password (self-service; signs out every device) ── */}
-      {user && <ChangePasswordCard userId={user.id} />}
+      {user && <ChangePasswordCard userId={user.id} email={user.email} />}
 
       {/* ── Danger Zone: Account Lockout ─────────────────────────── */}
       <AdminCard title="Danger Zone" className="mt-6">

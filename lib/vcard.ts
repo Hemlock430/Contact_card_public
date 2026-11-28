@@ -152,6 +152,7 @@ export async function buildVCard(card: ContactCard): Promise<string> {
     mobile: "CELL",
     whatsapp: "CELL",
     office: "WORK,VOICE",
+    home: "HOME,VOICE",
   };
   for (const p of phones) {
     const num = p.number.replace(/[^\d+*#]/g, "");
@@ -161,7 +162,7 @@ export async function buildVCard(card: ContactCard): Promise<string> {
   }
 
   for (const e of emails) {
-    const type = e.type === "personal" ? "HOME" : "WORK";
+    const type = e.type === "personal" || e.type === "home" ? "HOME" : "WORK";
     lines.push(`EMAIL;TYPE=${type}:${esc(e.address)}`);
   }
 

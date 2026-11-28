@@ -12,7 +12,12 @@ import {
   ArrowLeft,
   Loader2,
   Clock,
+  QrCode,
+  RefreshCw,
+  Smartphone,
+  ArrowUpRight,
 } from "lucide-react";
+import Topography from "@/components/public/Topography";
 import { useResettableForm } from "@/lib/hooks/use-resettable-form";
 import { applyServerErrors } from "@/lib/form-helpers";
 import {
@@ -247,7 +252,7 @@ function LoginCredentialsForm({
       <button
         type="submit"
         disabled={loading || isLocked}
-        className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--admin-primary,#003CBE)] text-[var(--admin-button-text,#FFFFFF)] font-medium text-sm hover:bg-[var(--admin-primary-hover,#002D96)] shadow-sm hover:shadow-md transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+        className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--admin-primary,#003CBE)] text-[var(--admin-button-text,#FFFFFF)] font-medium text-sm hover:bg-[var(--admin-primary-hover,#002D96)] transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
       >
         {loading ? (
           <span className="flex items-center gap-2">
@@ -389,7 +394,7 @@ function LoginTwoFactorForm({
       <button
         type="submit"
         disabled={loading || isLocked}
-        className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--admin-primary,#003CBE)] text-[var(--admin-button-text,#FFFFFF)] font-medium text-sm hover:bg-[var(--admin-primary-hover,#002D96)] shadow-sm hover:shadow-md transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+        className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--admin-primary,#003CBE)] text-[var(--admin-button-text,#FFFFFF)] font-medium text-sm hover:bg-[var(--admin-primary-hover,#002D96)] transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
       >
         {loading ? (
           <span className="flex items-center gap-2">
@@ -507,33 +512,63 @@ export default function SuperAdminLoginPage() {
             className="absolute inset-0 w-full h-full object-cover"
           />
         ) : (
-          <div
-            className="absolute inset-0"
-            style={{
-              background:
-                "linear-gradient(135deg, #0F172A 0%, #1E293B 50%, #312E81 100%)",
-            }}
-          />
+          <>
+            {/* Same animated topographic background as the "card not found" page. */}
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  "radial-gradient(ellipse 80% 60% at 50% 0%, #0b1740 0%, rgba(11,23,64,0) 70%), #03050b",
+              }}
+            />
+            <div className="absolute inset-0" aria-hidden="true">
+              <Topography
+                color="#4f7cff"
+                lineCount={22}
+                lineWidth={1.2}
+                elevation={1}
+                foreground={0.2}
+                tilt={32}
+                speed={0.25}
+                direction="forward"
+                glow={0.6}
+                depthOfField={0.4}
+                fog={0.35}
+                hoverEffect="lift"
+                clickEffect="pulse"
+                majorLines
+                scale={1}
+                detail={0.35}
+                morph={0.2}
+                brightness={1}
+                markers="none"
+                glitch={0}
+                opacity={1}
+                mouseInteraction
+                mouseRadius={1}
+                mouseStrength={0.6}
+                trail={0.3}
+                parallax={0.5}
+                intro
+                lightMode={false}
+              />
+            </div>
+            {/* Soft dark pool so the text stays readable over the moving lines. */}
+            <div
+              className="absolute inset-0 pointer-events-none"
+              aria-hidden="true"
+              style={{
+                background:
+                  "radial-gradient(ellipse 70% 45% at 40% 50%, rgba(3,5,11,0.72) 0%, rgba(3,5,11,0.35) 60%, rgba(3,5,11,0) 100%), linear-gradient(to bottom, rgba(3,5,11,0.5) 0%, rgba(3,5,11,0) 22%, rgba(3,5,11,0) 78%, rgba(3,5,11,0.65) 100%)",
+              }}
+            />
+          </>
         )}
         {loginCustom.bgImage && (
           <div className="absolute inset-0 bg-black/50" />
         )}
 
-        <div
-          className="absolute -top-1/4 -right-1/4 w-2/3 h-2/3 rounded-full opacity-20 blur-3xl"
-          style={{
-            background:
-              "radial-gradient(circle, var(--admin-primary,#003CBE), transparent 70%)",
-          }}
-        />
-        <div
-          className="absolute -bottom-1/4 -left-1/4 w-1/2 h-1/2 rounded-full opacity-10 blur-3xl"
-          style={{
-            background: "radial-gradient(circle, #7C3AED, transparent 70%)",
-          }}
-        />
-
-        <div className="relative z-10 flex flex-col justify-between p-12 xl:p-16 w-full text-white h-full">
+        <div className="relative z-10 flex flex-col justify-between p-12 xl:p-16 w-full text-white h-full pointer-events-none">
           <div suppressHydrationWarning>
             {loginCustom.studioLogoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -554,6 +589,47 @@ export default function SuperAdminLoginPage() {
                 suppressHydrationWarning
               />
             )}
+          </div>
+
+          <div className="max-w-lg">
+            <p className="mb-4 text-[12px] font-medium uppercase tracking-[0.22em] text-[#8fb0ff]">
+              V-Chitra Contact Cards
+            </p>
+            <h2
+              className="text-4xl xl:text-[44px] font-semibold leading-[1.1] tracking-tight text-white"
+              style={{ fontFamily: "Inter, system-ui, sans-serif" }}
+            >
+              Your contact card,
+              <br />
+              one scan away.
+            </h2>
+            <p className="mt-5 text-[16px] leading-relaxed text-white/70">
+              Create beautiful digital contact cards for your team and share them with a simple link or QR code.
+              Update a detail once and everyone who scans it sees the latest version.
+            </p>
+            <ul className="mt-8 space-y-4">
+              {[
+                { icon: QrCode, text: "A unique link and QR code for every team member" },
+                { icon: RefreshCw, text: "Edit anytime — your card always stays up to date" },
+                { icon: Smartphone, text: "Visitors save your details to their phone in one tap" },
+              ].map(({ icon: Icon, text }) => (
+                <li key={text} className="flex items-center gap-3 text-[15px] text-white/80">
+                  <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl border border-[#8fb0ff]/30 bg-[#4f7cff]/10 text-[#8fb0ff]">
+                    <Icon size={17} />
+                  </span>
+                  {text}
+                </li>
+              ))}
+            </ul>
+            <a
+              href="https://www.v-chitra.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ color: "#ffffff" }}
+              className="pointer-events-auto mt-8 inline-flex items-center gap-1.5 text-[14px] font-medium underline decoration-white/30 underline-offset-4 hover:decoration-white"
+            >
+              Visit www.v-chitra.com <ArrowUpRight size={15} />
+            </a>
           </div>
 
           <div className="flex items-center justify-between text-xs text-white/40">
@@ -602,7 +678,7 @@ export default function SuperAdminLoginPage() {
             <p className="text-sm mt-2 text-[var(--admin-muted-color,#64748B)]">
               {stage === "2fa"
                 ? "Enter the code from your authenticator app to continue."
-                : "Sign in to your V-Chitra admin account to continue."}
+                : "Make your custom contact card — sign in to create, share and manage your team's digital cards."}
             </p>
           </div>
 

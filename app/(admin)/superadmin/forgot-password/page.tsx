@@ -18,6 +18,7 @@ export default function ForgotPasswordPage() {
   const [resetNotice, setResetNotice] = useState<string | null>(null);
   // "smtp" = the server has no SMTP setup (the notice explains the CLI reset).
   const [noSmtp, setNoSmtp] = useState(false);
+  const [devResetUrl, setDevResetUrl] = useState<string | null>(null);
 
   const {
     control,
@@ -53,6 +54,7 @@ export default function ForgotPasswordPage() {
         // never on whether the address belongs to an admin account.
         setResetNotice(data.message || null);
         setNoSmtp(data.smtpConfigured === false);
+        setDevResetUrl(typeof data.devResetUrl === "string" ? data.devResetUrl : null);
         setSubmitted(true);
       } else {
         const { firstField, summary } = applyServerErrors(
@@ -76,7 +78,7 @@ export default function ForgotPasswordPage() {
 
       <div className="relative z-10 w-full max-w-md">
         <div className="text-center mb-10">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-xl bg-[var(--admin-primary,#003CBE)] mb-4 shadow-lg shadow-[var(--admin-primary,#003CBE)]/20">
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-xl bg-[var(--admin-primary,#003CBE)] mb-4">
             {submitted ? (
               <CheckCircle2 size={32} className="text-white" />
             ) : (
@@ -150,7 +152,7 @@ export default function ForgotPasswordPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-[var(--admin-primary,#003CBE)] text-[var(--admin-button-text,#FFFFFF)] font-bold text-base hover:bg-[var(--admin-primary-hover,#002D96)] hover:shadow-lg hover:shadow-[var(--admin-primary,#003CBE)]/25 transition-all duration-300 disabled:opacity-50"
+              className="w-full flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-[var(--admin-primary,#003CBE)] text-[var(--admin-button-text,#FFFFFF)] font-bold text-base hover:bg-[var(--admin-primary-hover,#002D96)] transition-all duration-300 disabled:opacity-50"
             >
               {loading ? (
                 <span className="flex items-center gap-2">
@@ -173,6 +175,19 @@ export default function ForgotPasswordPage() {
                   <AlertTriangle size={16} /> SMTP not configured
                 </p>
                 <p className="text-[14px]">{resetNotice}</p>
+                {devResetUrl && (
+                  <div className="pt-2">
+                    <p className="text-[14px] mb-2">
+                      You are running on your own computer, so you can reset the password right now:
+                    </p>
+                    <a
+                      href={devResetUrl}
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--admin-primary,#003CBE)] text-white font-semibold text-[14px] hover:opacity-90"
+                    >
+                      Open reset password page
+                    </a>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="p-4 rounded-xl bg-green-50 border border-green-200/60 text-green-800 text-[15px]">

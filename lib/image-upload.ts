@@ -19,6 +19,7 @@ import sharp from "sharp";
  *   • Max 8 MB.
  *   • Normalized with sharp: auto-rotate from EXIF, capped at 1200×1200
  *     (keeps transparency for PNG logos), which also strips EXIF/GPS data.
+ *   • Keeps the original file name (URL-safe; numbered if already taken).
  *   • Written to <project>/storage/uploads/ — OUTSIDE public/, because
  *     Next.js only serves files that existed in public/ at build time;
  *     runtime-uploaded files are served by the /uploads/[...path] route
@@ -85,8 +86,46 @@ export async function saveUploadedImage(file: unknown): Promise<SaveImageResult>
   const dir = uploadsDir();
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
 
-  const name = `${Date.now()}-${randomBytes(4).toString("hex")}.${isPng ? "png" : "jpg"}`;
-  await writeFile(path.join(dir, name), outBuffer);
+  // Keep the file's own name from the admin's computer (made URL-safe: spaces
+  // become dashes, odd characters are dropped). Never overwrite an existing
+  // image — a taken name gets "-2", "-3", … A name with no usable characters
+  // (e.g. only non-Latin letters) falls back to a unique number.
+  const originalName = file.name || "";
+  const originalExt = path.extname(originalName).toLowerCase();
+  const stem = originalExt ? originalName.slice(0, -originalExt.length) : originalName;
+  const ext = isPng ? ".png" : originalExt === ".jpeg" ? ".jpeg" : ".jpg";
+  const base = makeSafeImageBaseName(stem, "") || `${Date.now()}-${randomBytes(4).toString("hex")}`;
+
+  let name = "";
+  for (let n = 1; n <= 500; n++) {
+    const candidate = n === 1 ? `${base}${ext}` : `${base}-${n}${ext}`;
+    try {
+      await writeFile(path.join(dir, candidate), outBuffer, { flag: "wx" }); // "wx": fail if it exists
+      name = candidate;
+      break;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
+    }
+  }
+  if (!name) {
+    return { ok: false, error: "Could not choose a free file name. Please rename the file and try again.", status: 409 };
+  }
 
   return { ok: true, image: { name, url: `/uploads/${name}`, size: outBuffer.length } };
+}
+
+/** Turns what the admin typed into a safe file base name (no extension). Empty string = unusable. */
+export function makeSafeImageBaseName(input: string, ext: string): string {
+  let base = input.trim();
+  // Ignore a typed extension that matches the file's own one.
+  if (ext && base.toLowerCase().endsWith(ext)) base = base.slice(0, -ext.length);
+  base = base
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/\s+/g, "-")
+    .replace(/[^A-Za-z0-9._-]/g, "")
+    .replace(/\.{2,}/g, ".")
+    .replace(/^[.\-_]+/, "")
+    .replace(/[.]+$/, "");
+  return base.slice(0, 80);
 }

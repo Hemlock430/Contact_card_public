@@ -40,6 +40,56 @@ export async function uploadLibraryImage(file: File): Promise<LibraryImage> {
   return data.image as LibraryImage;
 }
 
+export type MultiUploadResult = {
+  uploaded: LibraryImage[];
+  failed: { fileName: string; error: string }[];
+};
+
+/**
+ * Uploads several images one after another (so a slow connection or one bad
+ * file never blocks the rest). Returns what was added and what failed.
+ */
+export async function uploadLibraryImages(
+  files: File[],
+  onProgress?: (done: number, total: number) => void
+): Promise<MultiUploadResult> {
+  const result: MultiUploadResult = { uploaded: [], failed: [] };
+  for (let i = 0; i < files.length; i++) {
+    try {
+      result.uploaded.push(await uploadLibraryImage(files[i]));
+    } catch (e) {
+      result.failed.push({ fileName: files[i].name, error: e instanceof Error ? e.message : "Upload failed" });
+    }
+    onProgress?.(i + 1, files.length);
+  }
+  return result;
+}
+
+/** Short sentence describing a multi-upload result, for toasts. */
+export function describeUpload(r: MultiUploadResult): { message: string; type: "success" | "error" } {
+  const ok = r.uploaded.length;
+  const bad = r.failed.length;
+  if (bad === 0) return { message: ok === 1 ? "Image added to the library" : `${ok} images added to the library`, type: "success" };
+  const first = r.failed[0];
+  const reason = `${first.fileName}: ${first.error}`;
+  if (ok === 0) return { message: bad === 1 ? reason : `${bad} images failed — ${reason}`, type: "error" };
+  return { message: `${ok} added, ${bad} failed — ${reason}`, type: "error" };
+}
+
+/** Renames an image (extension is kept). Cards that use it are updated automatically. */
+export async function renameLibraryImage(name: string, newName: string): Promise<LibraryImage> {
+  const res = await fetch(`/api/admin/images/${encodeURIComponent(name)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: newName }),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data?.ok) {
+    throw new Error(data?.error || "Could not rename the image");
+  }
+  return data.image as LibraryImage;
+}
+
 /** Deletes an image from the library AND from the server's storage. */
 export async function deleteLibraryImage(name: string): Promise<void> {
   const res = await fetch(`/api/admin/images/${encodeURIComponent(name)}`, { method: "DELETE" });

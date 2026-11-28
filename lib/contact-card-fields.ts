@@ -10,8 +10,8 @@
 
 import { HEX_COLOR_RE } from "@/lib/schemas/common";
 
-export const PHONE_TYPES = ["mobile", "whatsapp", "office"] as const;
-export const EMAIL_TYPES = ["work", "personal"] as const;
+export const PHONE_TYPES = ["mobile", "whatsapp", "office", "home"] as const;
+export const EMAIL_TYPES = ["work", "personal", "home"] as const;
 
 type SocialEntry = { label: string; href: string };
 

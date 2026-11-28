@@ -33,7 +33,7 @@ import { buildCardUrl, findCardByShortCode, normalizeShortCode } from "@/lib/con
 export const dynamic = "force-dynamic";
 
 export async function GET(
-  _req: Request,
+  req: Request,
   { params }: { params: Promise<{ code: string }> }
 ) {
   const { code } = await params;
@@ -60,13 +60,10 @@ export async function GET(
   }
 
   if (!card) {
-    // Card not found — return a 404 page. We don't redirect to /contact
-    // (which would show the "card not found" empty state) because that
-    // would clutter the visitor's history with a dead URL.
-    return new NextResponse(
-      "Contact card not found. The QR code may have expired or been deleted.",
-      { status: 404, headers: { "Content-Type": "text/plain" } }
-    );
+    // Card not found — send the visitor to the designed "card not found" page
+    // (a plain-text 404 looks broken to someone who just scanned a QR code).
+    const site = (process.env.NEXT_PUBLIC_SITE_URL || new URL(req.url).origin).replace(/\/+$/, "");
+    return NextResponse.redirect(`${site}/card-not-found`, 302);
   }
 
   // Build the full public URL with the sharer_id secret + 302-redirect.

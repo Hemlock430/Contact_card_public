@@ -3,8 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
-import { LogOut, Menu, X, QrCode, User, ChevronRight, Images } from "lucide-react";
-import { AdminTooltip } from "@/components/admin/ui";
+import { LogOut, Menu, X, QrCode, User, Images, FolderOpen } from "lucide-react";
 
 /**
  * AdminShell — minimal SaaS shell for the Contact Card admin.
@@ -28,10 +27,13 @@ type NavItem = {
   label: string;
   href: string;
   icon: React.ComponentType<{ size?: number; className?: string }>;
+  /** Shows the number of saved drafts next to the label. */
+  showDraftCount?: boolean;
 };
 
 const NAV_ITEMS: NavItem[] = [
   { label: "Contact Cards", href: "/superadmin/contact-cards", icon: QrCode },
+  { label: "Drafts", href: "/superadmin/drafts", icon: FolderOpen, showDraftCount: true },
   { label: "Images", href: "/superadmin/images", icon: Images },
   { label: "My Profile", href: "/superadmin/profile", icon: User },
 ];
@@ -92,8 +94,37 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [draftCount, setDraftCount] = useState(0);
 
   const isPublicAuthPage = !!pathname && PUBLIC_AUTH_PATHS.has(pathname);
+  // A signed-in admin who forgot their current password opens the reset
+  // link from My Profile — that page must not bounce them away.
+  const allowSignedIn = pathname === "/superadmin/reset-password";
+
+  // Number of saved drafts, shown as a badge on the sidebar "Drafts" item.
+  // Refreshed on every page change and whenever a page announces that the
+  // cards changed (saved a draft, published, deleted).
+  const signedIn = !!user;
+  useEffect(() => {
+    if (!signedIn) return;
+    let cancelled = false;
+    const refresh = () => {
+      fetch("/api/admin/contact-cards")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (cancelled || !d || !Array.isArray(d.cards)) return;
+          setDraftCount(d.cards.filter((c: { isDraft?: boolean }) => c.isDraft).length);
+        })
+        .catch(() => {});
+    };
+    const id = window.setTimeout(refresh, 0);
+    window.addEventListener("cc:cards-changed", refresh);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(id);
+      window.removeEventListener("cc:cards-changed", refresh);
+    };
+  }, [signedIn, pathname]);
 
   // Session check on mount + every route change. Deferred to a macrotask
   // so the effect body doesn't synchronously call setState.
@@ -103,7 +134,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         if (data.ok && data.user) {
           setUser(data.user);
           // Logged-in admins hitting the login page go straight to the cards.
-          if (isPublicAuthPage) router.replace("/superadmin/contact-cards");
+          if (isPublicAuthPage && !allowSignedIn) router.replace("/superadmin/contact-cards");
         } else {
           setUser(null);
           if (!isPublicAuthPage) router.replace("/superadmin/login");
@@ -112,7 +143,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       });
     }, 0);
     return () => window.clearTimeout(id);
-  }, [pathname, isPublicAuthPage, router]);
+  }, [pathname, isPublicAuthPage, allowSignedIn, router]);
 
   const handleLogout = useCallback(async () => {
     if (loggingOut) return; // prevent double-click
@@ -143,7 +174,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   // A signed-in admin on one of these pages sees "Redirecting..." until the
   // effect above has moved them to the contact cards.
   if (isPublicAuthPage) {
-    if (user) {
+    if (user && !allowSignedIn) {
       return <AuthSpinner label="Redirecting..." />;
     }
     return <>{children}</>;
@@ -183,29 +214,25 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
       {/* ─── Sidebar ─────────────────────────────────────────────── */}
       <aside
-        className={`fixed top-0 left-0 z-40 h-full w-[248px] pt-14 lg:pt-0 bg-[var(--admin-sidebar-bg,#FFFFFF)] border-r border-[var(--admin-border-color,#E2E8F0)] transition-transform duration-300 ease-in-out lg:translate-x-0 ${
+        className={`fixed top-0 left-0 z-40 h-full w-[256px] pt-14 lg:pt-0 bg-[var(--admin-sidebar-bg,#FFFFFF)] border-r border-[var(--admin-border-color,#E2E8F0)] transition-transform duration-300 ease-in-out lg:translate-x-0 ${
           mobileOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="hidden lg:flex px-5 h-[60px] items-center gap-3 border-b border-[var(--admin-border-color,#E2E8F0)]">
-          {user.profileImage ? (
-            <img src={user.profileImage} alt={user?.name || "Admin"} className="w-[44px] h-[44px] rounded-full object-cover flex-shrink-0" />
-          ) : (
-            <div className="w-[44px] h-[44px] rounded-full bg-[var(--admin-primary,#003CBE)] flex items-center justify-center text-white font-bold text-[18px] flex-shrink-0">
-              {user?.name?.charAt(0).toUpperCase() || "V"}
-            </div>
-          )}
+        <div className="hidden lg:flex px-5 h-[68px] items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#003CBE] to-[#07CBFD] flex items-center justify-center flex-shrink-0">
+            <QrCode size={20} className="text-white" />
+          </div>
           <div className="min-w-0">
-            <p className="text-[14px] font-semibold text-[var(--admin-text-color,#0F172A)] leading-tight truncate">{user?.name}</p>
-            <p className="text-[11px] text-[var(--admin-muted-color,#64748B)] uppercase tracking-wider mt-0.5">Contact Card Studio</p>
+            <p className="text-[15px] font-semibold text-[var(--admin-text-color,#0F172A)] leading-tight truncate">V-Chitra</p>
+            <p className="text-[12px] text-[var(--admin-muted-color,#64748B)] leading-tight">Contact Card</p>
           </div>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 py-3 pb-20 max-h-[calc(100vh-56px-68px)] lg:max-h-[calc(100vh-60px-68px)]">
-          <p className="px-3 py-1.5 text-[11px] font-medium uppercase tracking-wider text-[var(--admin-muted-soft,#94A3B8)]">
-            Manage
+        <nav className="flex-1 overflow-y-auto px-4 py-2 pb-40 max-h-[calc(100vh-56px-150px)] lg:max-h-[calc(100vh-68px-150px)]">
+          <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--admin-muted-soft,#94A3B8)]">
+            Menu
           </p>
-          <div className="space-y-0.5 mt-1">
+          <div className="space-y-1">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const active = isActive(item.href);
@@ -214,27 +241,56 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                   key={item.href}
                   href={item.href}
                   onClick={() => setMobileOpen(false)}
-                  className={`group flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] transition-all duration-150 ${
+                  style={active ? { color: "#FFFFFF" } : undefined}
+                  className={`group flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[14px] font-medium transition-all duration-150 ${
                     active
-                      ? "bg-[var(--admin-primary,#003CBE)]/[0.06] text-[var(--admin-primary,#003CBE)] font-medium"
-                      : "text-[var(--admin-muted-color,#64748B)] hover:bg-[var(--admin-border-soft,#F1F5F9)] hover:text-[var(--admin-text-color,#0F172A)]"
+                      ? "bg-[var(--admin-primary,#003CBE)]"
+                      : "text-[var(--admin-text-secondary,#334155)] hover:bg-[var(--admin-border-soft,#F1F5F9)]"
                   }`}
                 >
-                  <Icon size={16} className={`flex-shrink-0 ${active ? "text-[var(--admin-primary,#003CBE)]" : "text-[var(--admin-muted-soft,#94A3B8)] group-hover:text-[var(--admin-text-color,#0F172A)]"}`} />
+                  <Icon size={18} className={`flex-shrink-0 ${active ? "text-white" : "text-[var(--admin-muted-color,#64748B)] group-hover:text-[var(--admin-primary,#003CBE)]"}`} />
                   <span className="flex-1 truncate">{item.label}</span>
+                  {item.showDraftCount && draftCount > 0 && (
+                    <span
+                      className={`min-w-[22px] px-1.5 py-0.5 rounded-full text-[11px] font-semibold text-center leading-none ${
+                        active ? "bg-white/25 text-white" : "bg-slate-200 text-slate-600"
+                      }`}
+                      aria-label={`${draftCount} saved drafts`}
+                    >
+                      {draftCount}
+                    </span>
+                  )}
                 </Link>
               );
             })}
           </div>
         </nav>
 
-        {/* Logout — pinned to the sidebar bottom */}
-        <div className="absolute bottom-0 left-0 right-0 p-3 border-t border-[var(--admin-border-color,#E2E8F0)] bg-[var(--admin-sidebar-bg,#FFFFFF)]">
+        {/* User card + logout — pinned to the sidebar bottom */}
+        <div className="absolute bottom-0 left-0 right-0 p-4 border-t border-[var(--admin-border-color,#E2E8F0)] bg-[var(--admin-sidebar-bg,#FFFFFF)] space-y-2">
+          <Link
+            href="/superadmin/profile"
+            onClick={() => setMobileOpen(false)}
+            className="flex items-center gap-3 rounded-xl p-2 hover:bg-[var(--admin-border-soft,#F1F5F9)] transition-colors"
+          >
+            {user.profileImage ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={user.profileImage} alt="" className="w-10 h-10 rounded-full object-cover flex-shrink-0" />
+            ) : (
+              <div className="w-10 h-10 rounded-full bg-[var(--admin-primary,#003CBE)] flex items-center justify-center text-white font-bold text-[15px] flex-shrink-0">
+                {user?.name?.charAt(0).toUpperCase() || "V"}
+              </div>
+            )}
+            <div className="min-w-0">
+              <p className="text-[14px] font-semibold text-[var(--admin-text-color,#0F172A)] leading-tight truncate">{user?.name}</p>
+              <p className="text-[12px] text-[var(--admin-muted-color,#64748B)] truncate">{user?.email}</p>
+            </div>
+          </Link>
           <button
             type="button"
             onClick={() => void handleLogout()}
             disabled={loggingOut}
-            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] text-[var(--admin-muted-color,#64748B)] hover:bg-[var(--admin-danger-light,#FEF2F2)] hover:text-[var(--admin-danger,#EF4444)] transition-colors disabled:opacity-60"
+            className="w-full flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-[13px] font-medium text-[var(--admin-muted-color,#64748B)] hover:bg-[var(--admin-danger-light,#FEF2F2)] hover:text-[var(--admin-danger,#EF4444)] transition-colors disabled:opacity-60"
           >
             <LogOut size={16} className="flex-shrink-0" />
             <span className="flex-1 text-left">{loggingOut ? "Logging out..." : "Log out"}</span>
@@ -242,45 +298,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      {/* ─── Desktop top bar ─── */}
-      <div className="hidden lg:flex fixed top-0 left-[248px] right-0 z-30 h-[60px] bg-[var(--admin-card-bg,#FFFFFF)]/95 backdrop-blur border-b border-[var(--admin-border-color,#E2E8F0)] items-center justify-between px-6">
-        <div className="flex items-center gap-1.5 min-w-0">
-          <Link href="/superadmin/contact-cards" className="text-[13px] text-[var(--admin-muted-color,#64748B)] hover:text-[var(--admin-primary,#003CBE)] transition-colors">
-            Contact Card Studio
-          </Link>
-          {breadcrumbs.map((crumb, i) => (
-            <span key={i} className="flex items-center gap-1.5 min-w-0">
-              <ChevronRight size={13} className="text-[var(--admin-muted-soft,#94A3B8)] flex-shrink-0" />
-              {crumb.href ? (
-                <Link href={crumb.href} className="text-[13px] text-[var(--admin-muted-color,#64748B)] hover:text-[var(--admin-primary,#003CBE)] transition-colors">{crumb.label}</Link>
-              ) : (
-                <span className="text-[13px] font-medium text-[var(--admin-text-color,#0F172A)] truncate">{crumb.label}</span>
-              )}
-            </span>
-          ))}
-        </div>
-        <div className="flex items-center gap-3">
-          <div className="text-right">
-            <p className="text-[13px] font-medium text-[var(--admin-text-color,#0F172A)] leading-tight">{user.name}</p>
-            <p className="text-[11px] text-[var(--admin-muted-color,#64748B)]">{user.email}</p>
-          </div>
-          <AdminTooltip content="Log out">
-            <button
-              type="button"
-              onClick={() => void handleLogout()}
-              disabled={loggingOut}
-              className="p-2 rounded-lg hover:bg-[var(--admin-danger-light,#FEF2F2)] text-[var(--admin-muted-color,#64748B)] hover:text-[var(--admin-danger,#EF4444)] transition-colors disabled:opacity-60"
-              aria-label="Log out"
-            >
-              <LogOut size={16} />
-            </button>
-          </AdminTooltip>
-        </div>
-      </div>
-
       {/* ─── Page content ─── */}
-      <main className="lg:pl-[248px] pt-14 lg:pt-[60px] min-h-screen">
-        <div className="p-4 sm:p-6 max-w-[1400px] mx-auto">{children}</div>
+      <main className="lg:pl-[256px] pt-14 lg:pt-0 min-h-screen">
+        <div className="px-4 sm:px-8 py-6 sm:py-8 max-w-[1280px] mx-auto">{children}</div>
       </main>
     </div>
   );

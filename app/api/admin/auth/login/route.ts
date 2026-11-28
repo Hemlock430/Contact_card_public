@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
 import { verifyPassword, createSession } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { db, describeDbError, isDbUnavailable, probeDatabase } from "@/lib/db";
 import { signTwoFactorTempToken } from "@/lib/2fa";
 import { checkOrigin } from "@/lib/csrf";
-import { classifyDbError, logDbHealthyOnce } from "@/lib/db-errors";
 // (issue #7c): Migrated from the in-memory rate limiter
 // (lib/auth-rate-limit.ts) to the persistent DB-backed one
 // (lib/rate-limit-db.ts::checkRateLimit / resetRateLimit, already used by
@@ -59,6 +58,11 @@ export async function POST(req: Request) {
     const csrfError = checkOrigin(req);
     if (csrfError) return csrfError;
 
+    // One-shot connectivity diagnostic (server log only — see lib/db.ts).
+    // On a cold start it prints whether MySQL/MariaDB is reachable and, if
+    // not, the error class + a fix hint. Warm starts are a no-op.
+    void probeDatabase().catch(() => {});
+
     const ip = getClientIp(req);
 
     // ── Rate-limit check (counts THIS attempt) ───────────────────
@@ -105,9 +109,6 @@ export async function POST(req: Request) {
     // enumerate which emails exist in the database. The rate-limit
     // counter was already incremented by the preflight checkRateLimit
     // call above — no need to call it again here ( fix).
-    // The lookup above succeeded, so the database is reachable.
-    logDbHealthyOnce("login");
-
     if (!user) {
       return NextResponse.json(INVALID_CREDENTIALS_401, { status: 401 });
     }
@@ -174,20 +175,27 @@ export async function POST(req: Request) {
       },
     });
   } catch (error) {
-    const info = classifyDbError(error);
-    if (info.isDbError) {
-      // Safe diagnostics only: error class + Prisma code. Never the message,
-      // connection string, credentials, cookies or tokens.
-      console.error(`[login] database error: ${info.type}${info.code ? ` (${info.code})` : ""}`);
+    // Server-side diagnostics ONLY: log the error class + Prisma code.
+    // The raw message is deliberately not logged and never returned — it
+    // can embed the connection string, host or user; the submitted
+    // credentials are never logged either.
+    const { name, code } = describeDbError(error);
+    console.error(`[login] auth flow failed (type=${name}${code ? ` code=${code}` : ""})`);
+
+    if (isDbUnavailable(error)) {
+      // Database unreachable / misconfigured / tables missing — a temporary
+      // or operational condition, clearly signalled as 503 so the admin
+      // knows to retry (and the server log has the class + hint). The
+      // browser never sees internals.
       return NextResponse.json(
         {
           ok: false,
-          error: "The service is temporarily unavailable. Please try again later.",
+          error:
+            "The database is temporarily unavailable. Please try again in a few seconds.",
         },
         { status: 503 }
       );
     }
-    console.error(`[login] unexpected error: ${info.type}`);
     return NextResponse.json(
       { ok: false, error: "Internal server error" },
       { status: 500 }

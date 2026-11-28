@@ -101,7 +101,7 @@ function ResetPasswordForm() {
   if (done) {
     return (
       <div className="text-center">
-        <div className="inline-flex items-center justify-center w-16 h-16 rounded-xl bg-green-500 mb-4 shadow-lg shadow-green-500/20">
+        <div className="inline-flex items-center justify-center w-16 h-16 rounded-xl bg-green-500 mb-4">
           <CheckCircle2 size={32} className="text-white" />
         </div>
         <h1
@@ -130,7 +130,7 @@ function ResetPasswordForm() {
   if (effectiveStatus === "checking") {
     return (
       <div className="text-center">
-        <div className="inline-flex items-center justify-center w-16 h-16 rounded-xl bg-[var(--admin-primary,#003CBE)] mb-4 shadow-lg shadow-[var(--admin-primary,#003CBE)]/20">
+        <div className="inline-flex items-center justify-center w-16 h-16 rounded-xl bg-[var(--admin-primary,#003CBE)] mb-4">
           <Loader2 size={32} className="text-white animate-spin" />
         </div>
         <h1
@@ -150,7 +150,7 @@ function ResetPasswordForm() {
   if (effectiveStatus === "invalid") {
     return (
       <div className="text-center">
-        <div className="inline-flex items-center justify-center w-16 h-16 rounded-xl bg-red-500 mb-4 shadow-lg shadow-red-500/20">
+        <div className="inline-flex items-center justify-center w-16 h-16 rounded-xl bg-red-500 mb-4">
           <AlertTriangle size={32} className="text-white" />
         </div>
         <h1
@@ -177,7 +177,7 @@ function ResetPasswordForm() {
   return (
     <>
       <div className="text-center mb-10">
-        <div className="inline-flex items-center justify-center w-16 h-16 rounded-xl bg-[var(--admin-primary,#003CBE)] mb-4 shadow-lg shadow-[var(--admin-primary,#003CBE)]/20">
+        <div className="inline-flex items-center justify-center w-16 h-16 rounded-xl bg-[var(--admin-primary,#003CBE)] mb-4">
           <Lock size={32} className="text-white" />
         </div>
         <h1
@@ -283,7 +283,7 @@ function ResetPasswordForm() {
         <button
           type="submit"
           disabled={loading}
-          className="w-full flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-[var(--admin-primary,#003CBE)] text-[var(--admin-button-text,#FFFFFF)] font-bold text-base hover:bg-[var(--admin-primary-hover,#002D96)] hover:shadow-lg hover:shadow-[var(--admin-primary,#003CBE)]/25 transition-all duration-300 disabled:opacity-50"
+          className="w-full flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-[var(--admin-primary,#003CBE)] text-[var(--admin-button-text,#FFFFFF)] font-bold text-base hover:bg-[var(--admin-primary-hover,#002D96)] transition-all duration-300 disabled:opacity-50"
         >
           {loading ? (
             <span className="flex items-center gap-2">

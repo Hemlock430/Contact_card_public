@@ -54,7 +54,8 @@ export async function generateCardCode(shortSlug: string): Promise<string> {
  */
 export function findCardByShortCode(shortCode: string) {
   return db.contactCard.findMany({
-    where: { code: { endsWith: `_${shortCode}` } },
+    // Drafts never resolve — a printed QR must not point at an unfinished card.
+    where: { code: { endsWith: `_${shortCode}` }, isDraft: false },
     orderBy: { createdAt: "asc" },
     take: 1,
     select: { code: true, sharerId: true },
