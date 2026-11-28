@@ -70,9 +70,10 @@ function PhoneIcon() {
     <svg viewBox="0 0 24 24"><path d="M5 3h4l2 5-2.5 1.5a12 12 0 006 6L16 13l5 2v4a2 2 0 01-2 2A16 16 0 013 5a2 2 0 012-2z" /></svg>
   );
 }
+// The official WhatsApp logo (filled glyph); it takes the card's colour like the other icons.
 function WhatsappIcon() {
   return (
-    <svg viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 01-12.6 7.3L3 20.5l1.8-5.2A8.5 8.5 0 1121 11.5z" /></svg>
+    <svg viewBox="0 0 24 24" className="cc-fill cc-wa" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z" /></svg>
   );
 }
 function OfficeIcon() {
@@ -302,11 +303,21 @@ export default function ContactCardClient({ data }: { data: ContactCardData }) {
     window.location.href = androidContactIntent(data, `${window.location.origin}${vcardHref}`);
   };
 
-  const hasPhones = data.phones.length > 0;
+  // No duplicates: the WhatsApp number already has its own round button at the top,
+  // so it is left out of the Phone list (extra WhatsApp numbers are still listed).
+  const firstWaIndex = data.phones.findIndex((p) => p.type === "whatsapp");
+  const listedPhones = data.phones.filter((_, i) => i !== firstWaIndex);
+  // The website already appears in "Office & web", so a "Website" link (or one that
+  // points to the same address) is left out of the Social section.
+  const normUrl = (u: string) => u.trim().toLowerCase().replace(/^https?:\/\/(www\.)?/, "").replace(/\/+$/, "");
+  const listedSocials = data.socials.filter(
+    (sc) => sc.label.trim().toLowerCase() !== "website" && !(data.websiteUrl && normUrl(sc.href) === normUrl(data.websiteUrl))
+  );
+  const hasPhones = listedPhones.length > 0;
   const hasEmails = data.emails.length > 0;
   const hasOffice = !!data.officeAddress;
   const hasWebsite = !!data.websiteUrl;
-  const hasSocials = data.socials.length > 0;
+  const hasSocials = listedSocials.length > 0;
 
   const brand = data.cardBrandColor ? brandVariables(data.cardBrandColor) : null;
 
@@ -321,7 +332,6 @@ export default function ContactCardClient({ data }: { data: ContactCardData }) {
   if (callPhone) quick.push({ key: "call", label: "Call", href: telHref(callPhone.number), external: false, icon: <PhoneIcon /> });
   if (waPhone) quick.push({ key: "wa", label: "WhatsApp", href: whatsappHref(waPhone.number), external: true, icon: <WhatsappIcon /> });
   if (firstEmail) quick.push({ key: "mail", label: "Email", href: `mailto:${firstEmail.address}`, external: false, icon: <EmailIcon /> });
-  if (hasOffice) quick.push({ key: "map", label: "Directions", href: mapsHref, external: true, icon: <MapIcon /> });
   if (hasWebsite) quick.push({ key: "web", label: "Website", href: data.websiteUrl, external: true, icon: <GlobeIcon /> });
 
   const logoSrc = data.studioLogoUrl
@@ -415,7 +425,7 @@ export default function ContactCardClient({ data }: { data: ContactCardData }) {
           {hasPhones && (
             <section className="cc-panel cc-in" style={{ animationDelay: "240ms" }}>
               <h2 className="cc-label">Phone</h2>
-              {data.phones.map((p, i) => {
+              {listedPhones.map((p, i) => {
                 const href = p.type === "whatsapp" ? whatsappHref(p.number) : telHref(p.number);
                 return (
                   <a
@@ -462,14 +472,14 @@ export default function ContactCardClient({ data }: { data: ContactCardData }) {
                 <a className="cc-row cc-addr" href={mapsHref} target="_blank" rel="noopener noreferrer">
                   <span className="cc-ico"><MapIcon /></span>
                   <span className="cc-rt">
-                    <span className="cc-rl">Get directions</span>
+                    <span className="cc-rl">Office address</span>
                     <b>
                       {data.officeAddress.split("\n").map((line, i) => (
                         <span key={i} style={{ display: "block" }}>{line}</span>
                       ))}
                     </b>
                   </span>
-                  <span className="cc-chev"><ChevronIcon /></span>
+                  <span className="cc-go">Directions</span>
                 </a>
               )}
               {hasWebsite && (
@@ -489,7 +499,7 @@ export default function ContactCardClient({ data }: { data: ContactCardData }) {
             <section className="cc-panel cc-in" style={{ animationDelay: "390ms" }}>
               <h2 className="cc-label">Social</h2>
               <div className="cc-socials">
-                {data.socials.map((s, i) => (
+                {listedSocials.map((s, i) => (
                   <a key={i} className="cc-soc" href={s.href} target="_blank" rel="noopener noreferrer" aria-label={s.label}>
                     <SocialIcon platform={s.label} href={s.href} />
                     <span>{s.label}</span>
@@ -819,6 +829,20 @@ body {
   overflow-wrap: anywhere;
   line-height: 1.4;
 }
+/* Filled logos (WhatsApp): override the outline-icon defaults. */
+.cc-page svg.cc-fill { fill: currentColor !important; stroke: none !important; }
+.cc-go {
+  flex-shrink: 0;
+  padding: 7px 13px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--cc-brand);
+  background: var(--cc-brand-soft);
+  border: 1px solid var(--cc-brand-soft);
+  transition: background .15s, color .15s, border-color .15s;
+}
+.cc-row:hover .cc-go { background: var(--cc-brand); border-color: var(--cc-brand); color: #fff; }
 .cc-chev { color: var(--cc-muted); display: grid; opacity: .6; transition: transform .15s, opacity .15s; }
 .cc-row:hover .cc-chev { transform: translateX(3px); opacity: 1; }
 
