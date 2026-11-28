@@ -1,5 +1,3 @@
-import type { NextConfig } from "next";
-
 /**
  * Minimal Next.js config. The public agency site is gone, so the webpack
  * workarounds (GSAP/Turbopack conflicts, Windows EBUSY cache fixes) and the
@@ -18,7 +16,8 @@ const connectSrc = isDev
   ? "connect-src 'self' http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*"
   : "connect-src 'self'";
 
-const nextConfig: NextConfig = {
+/** @type {import("next").NextConfig} */
+const nextConfig = {
   async headers() {
     return [
       {
