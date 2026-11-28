@@ -279,7 +279,6 @@ export default function ContactCardClient({ data }: { data: ContactCardData }) {
           {data.qrCodeDataUrl && (
             <div className="cc-qr-box">
               <img className="cc-qr-img" src={data.qrCodeDataUrl} alt={`${data.name} QR code`} />
-              <span className="cc-qr-caption">Scan to open this card</span>
             </div>
           )}
         </div>
@@ -517,15 +516,6 @@ body {
   height: 104px;
   display: block;
   object-fit: contain;
-}
-.cc-qr-caption {
-  display: block;
-  font-size: 8px;
-  letter-spacing: .12em;
-  text-transform: uppercase;
-  color: #6b6259;
-  margin-top: 6px;
-  font-weight: 500;
 }
 .cc-avatar-img,
 .cc-avatar-initials {

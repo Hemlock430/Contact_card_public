@@ -1,18 +1,21 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { ImagePlus, Loader2, X } from "lucide-react";
+import { useState } from "react";
+import { ImagePlus, X } from "lucide-react";
 import { AdminLabel } from "@/components/admin/ui";
+import { ImageLibraryPicker } from "@/components/admin/ImageLibraryPicker";
 
 /**
- * UploadField — lightweight replacement for the old MediaLibrary-backed
- * ImagePicker. Two ways to set the value:
- *   1. Type/paste any URL or site path (e.g. /uploads/photo.jpg)
- *   2. Click "Upload" — POSTs the file to /api/admin/upload, which resizes
- *      it with sharp and stores it under public/uploads/.
+ * UploadField — image field for contact-card images (team photo, card logo,
+ * QR center icon). Two ways to set the value:
+ *   1. Click "Add image" — opens the Images library (ImageLibraryPicker):
+ *      pick an image that is already uploaded (the same file can be linked
+ *      from many places — nothing is copied) or add a new JPEG/PNG straight
+ *      from the picker.
+ *   2. Type/paste any URL or site path (e.g. /uploads/photo.jpg).
  *
- * Shows a live preview thumbnail + a clear button. No media library, no
- * folders, no database rows — just files on disk.
+ * Shows a live preview thumbnail + a clear button. No folders, no per-card
+ * copies — the field stores a URL pointing at the one shared image file.
  */
 export function UploadField({
   label,
@@ -27,28 +30,7 @@ export function UploadField({
   error?: string;
   hint?: string;
 }) {
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [uploading, setUploading] = useState(false);
-
-  const handleFile = async (file: File) => {
-    setUploading(true);
-    try {
-      const body = new FormData();
-      body.append("file", file);
-      const res = await fetch("/api/admin/upload", { method: "POST", body });
-      const data = await res.json();
-      if (data.ok && data.url) {
-        onChange(data.url);
-      } else {
-        alert(data.error || "Upload failed");
-      }
-    } catch {
-      alert("Upload failed — network error");
-    } finally {
-      setUploading(false);
-      if (fileRef.current) fileRef.current.value = "";
-    }
-  };
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   return (
     <div>
@@ -84,26 +66,21 @@ export function UploadField({
         )}
         <button
           type="button"
-          disabled={uploading}
-          onClick={() => fileRef.current?.click()}
-          className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[var(--admin-border-color,#E2E8F0)] bg-white hover:bg-[var(--admin-bg-soft,#F8FAFC)] text-[13px] font-medium text-[var(--admin-text-color,#0F172A)] disabled:opacity-60"
+          onClick={() => setPickerOpen(true)}
+          className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[var(--admin-border-color,#E2E8F0)] bg-white hover:bg-[var(--admin-bg-soft,#F8FAFC)] text-[13px] font-medium text-[var(--admin-text-color,#0F172A)]"
         >
-          {uploading ? <Loader2 size={14} className="animate-spin" /> : <ImagePlus size={14} />}
-          {uploading ? "Uploading..." : "Upload"}
+          <ImagePlus size={14} />
+          Add image
         </button>
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          className="hidden"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) void handleFile(f);
-          }}
-        />
       </div>
       {error && <p role="alert" className="mt-1.5 text-[12px] font-medium text-[var(--admin-danger,#EF4444)]">{error}</p>}
       {hint && !error && <p className="mt-1.5 text-[12px] text-[var(--admin-muted-color,#64748B)]">{hint}</p>}
+
+      <ImageLibraryPicker
+        open={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        onSelect={onChange}
+      />
     </div>
   );
 }

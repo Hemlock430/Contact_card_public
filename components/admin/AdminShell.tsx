@@ -3,16 +3,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
-import { LogOut, Menu, X, QrCode, User, ChevronRight } from "lucide-react";
+import { LogOut, Menu, X, QrCode, User, ChevronRight, Images } from "lucide-react";
 import { AdminTooltip } from "@/components/admin/ui";
 
 /**
  * AdminShell — minimal SaaS shell for the Contact Card admin.
  *
  * There is NO dashboard: after login the admin lands directly on
- * /superadmin/contact-cards. The sidebar offers exactly two destinations
- * (Contact Cards + My Profile) plus logout. The shell also guards every
- * /superadmin/* page: unauthenticated visitors are bounced to the login page.
+ * /superadmin/contact-cards. The sidebar offers exactly three destinations
+ * (Contact Cards + Images + My Profile) plus logout. The shell also guards
+ * every /superadmin/* page: unauthenticated visitors are bounced to the
+ * login page.
  */
 
 type AdminUser = {
@@ -31,6 +32,7 @@ type NavItem = {
 
 const NAV_ITEMS: NavItem[] = [
   { label: "Contact Cards", href: "/superadmin/contact-cards", icon: QrCode },
+  { label: "Images", href: "/superadmin/images", icon: Images },
   { label: "My Profile", href: "/superadmin/profile", icon: User },
 ];
 
