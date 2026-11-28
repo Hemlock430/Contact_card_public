@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { SOCIAL_ICON_PATHS } from "@/lib/social-icons";
 
 /**
  * ContactCardClient — the interactive contact card rendered on the
@@ -112,65 +113,55 @@ function ShareIcon() {
   );
 }
 
-// Social icon by platform. `platform` is the link label (or the host name
-// for links saved without a label), `href` the link itself — both are matched
-// so "Web: https://linkedin.com/in/name" still gets the LinkedIn icon.
+// Social icon by platform. The platform is worked out from the link's host name
+// first (facebook.com, youtu.be, x.com …) and then from the link's label, so
+// "Web: https://linkedin.com/in/name" still gets the LinkedIn icon. Unknown
+// sites get a globe. Icons are the platforms' own logos (see lib/social-icons).
+function socialSlug(platform: string, href: string): string | null {
+  let host = "";
+  try {
+    host = new URL(href).hostname.replace(/^www\./, "").toLowerCase();
+  } catch {
+    host = "";
+  }
+  const label = platform.trim().toLowerCase();
+  const has = (...words: string[]) => words.some((w) => host.includes(w) || label.includes(w));
+  if (has("tiktok")) return "tiktok";
+  if (has("whatsapp") || host === "wa.me") return "whatsapp";
+  if (has("telegram") || host === "t.me") return "telegram";
+  if (has("instagram")) return "instagram";
+  if (has("facebook") || host === "fb.com" || host === "fb.watch" || label === "fb") return "facebook";
+  if (has("youtube") || host === "youtu.be" || label === "you tube") return "youtube";
+  if (has("linkedin")) return "linkedin";
+  if (has("twitter") || host === "x.com" || label === "x") return "x";
+  if (has("github")) return "github";
+  if (has("behance")) return "behance";
+  if (has("dribbble")) return "dribbble";
+  if (has("snapchat")) return "snapchat";
+  if (has("pinterest") || host === "pin.it") return "pinterest";
+  if (has("threads.net", "threads")) return "threads";
+  if (has("discord")) return "discord";
+  if (has("reddit")) return "reddit";
+  if (has("spotify")) return "spotify";
+  if (has("medium")) return "medium";
+  if (has("twitch")) return "twitch";
+  if (has("vimeo")) return "vimeo";
+  if (has("messenger") || host === "m.me") return "messenger";
+  if (has("soundcloud")) return "soundcloud";
+  if (has("tumblr")) return "tumblr";
+  return null;
+}
+
 function SocialIcon({ platform, href }: { platform: string; href: string }) {
-  const p = `${platform} ${href}`.toLowerCase();
-  if (p.includes("linkedin")) {
+  const slug = socialSlug(platform, href);
+  const path = slug ? SOCIAL_ICON_PATHS[slug] : undefined;
+  if (path) {
     return (
-      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3" /><path d="M7.5 10.5V17M7.5 7.5v.01M11.5 17v-4a2.5 2.5 0 015 0v4" /></svg>
+      <svg viewBox="0 0 24 24" className="cc-fill" aria-hidden="true">
+        <path d={path} />
+      </svg>
     );
   }
-  if (p.includes("instagram")) {
-    return (
-      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.2" cy="6.8" r=".9" fill="currentColor" /></svg>
-    );
-  }
-  if (p.includes("behance")) {
-    return (
-      <svg viewBox="0 0 24 24"><path d="M2 6h5.5a2.6 2.6 0 010 5.2H2zM2 11.2h6a2.9 2.9 0 010 5.8H2zM14 13.5h8a4 4 0 10-1.2 3M15.5 6.8h5" /></svg>
-    );
-  }
-  if (p.includes("youtube") || p.includes("you tube")) {
-    return (
-      <svg viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="19" height="13" rx="4" /><path d="M10.5 9.5l5 2.5-5 2.5z" /></svg>
-    );
-  }
-  if (p.includes("facebook") || /(^|[^a-z])fb([^a-z]|$)/.test(p)) {
-    return (
-      <svg viewBox="0 0 24 24"><path d="M14.5 21v-8h2.7l.5-3.2h-3.2V7.7c0-.9.3-1.6 1.7-1.6h1.6V3.2A22 22 0 0015.4 3c-2.4 0-4 1.5-4 4.3v2.5H8.6V13h2.8v8z" /></svg>
-    );
-  }
-  if (p.includes("tiktok")) {
-    return (
-      <svg viewBox="0 0 24 24"><path d="M14 3v11.5a3.5 3.5 0 11-3.5-3.5M14 3c.4 2.5 2 4 4.5 4.2" /></svg>
-    );
-  }
-  if (p.includes("telegram") || p.includes("t.me")) {
-    return (
-      <svg viewBox="0 0 24 24"><path d="M21.5 4.5L2.5 11.5l6 2.2 2.3 6.3 3.2-4 4.5 3.3z" /><path d="M8.5 13.7l9-6.7" /></svg>
-    );
-  }
-  if (p.includes("whatsapp") || p.includes("wa.me")) return <WhatsappIcon />;
-  // X / Twitter: "x" as a whole word or the x.com host — not every label
-  // that merely contains the letter ("Xing", "Nextdoor", …).
-  if (p.includes("twitter") || /(^|[^a-z])x([^a-z]|$)|x\.com/.test(p)) {
-    return (
-      <svg viewBox="0 0 24 24"><path d="M4 4l7.5 10M20 4l-7.6 10.5M4 20l7.5-10M20 20l-7.5-10" /></svg>
-    );
-  }
-  if (p.includes("github")) {
-    return (
-      <svg viewBox="0 0 24 24"><path d="M9 19c-4.5 1.5-4.5-3-6-3M15 21v-3.5a3 3 0 00-1-2.5c3 0 6-2 6-5 0-1.5-.5-2.5-1-3 .3-1 .3-2 0-3 0 0-1 0-3 1.5-1.5-.5-3.5-.5-5 0C4 5 3 5 3 5c-.3 1-.3 2 0 3-.5.5-1 1.5-1 3 0 3 3 5 6 5a3 3 0 00-1 2.5V21" /></svg>
-    );
-  }
-  if (p.includes("dribbble")) {
-    return (
-      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M8 4c4 4 6 9 5 16M19.5 8c-7-1-12 0-15 6M3 14c5-2 10 0 12 6" /></svg>
-    );
-  }
-  // Default globe icon
   return <GlobeIcon />;
 }
 
@@ -317,7 +308,6 @@ export default function ContactCardClient({ data }: { data: ContactCardData }) {
   const hasEmails = data.emails.length > 0;
   const hasOffice = !!data.officeAddress;
   const hasWebsite = !!data.websiteUrl;
-  const hasSocials = listedSocials.length > 0;
 
   const brand = data.cardBrandColor ? brandVariables(data.cardBrandColor) : null;
 
@@ -333,6 +323,10 @@ export default function ContactCardClient({ data }: { data: ContactCardData }) {
   if (waPhone) quick.push({ key: "wa", label: "WhatsApp", href: whatsappHref(waPhone.number), external: true, icon: <WhatsappIcon /> });
   if (firstEmail) quick.push({ key: "mail", label: "Email", href: `mailto:${firstEmail.address}`, external: false, icon: <EmailIcon /> });
   if (hasWebsite) quick.push({ key: "web", label: "Website", href: data.websiteUrl, external: true, icon: <GlobeIcon /> });
+
+  // The round buttons up here are only Call, WhatsApp, Email and Website;
+  // every social link goes in the row just above the footer.
+  const bottomSocials = listedSocials;
 
   const logoSrc = data.studioLogoUrl
     ? data.studioLogoUrl.startsWith("http") || data.studioLogoUrl.startsWith("/")
@@ -495,18 +489,15 @@ export default function ContactCardClient({ data }: { data: ContactCardData }) {
             </section>
           )}
 
-          {hasSocials && (
-            <section className="cc-panel cc-in" style={{ animationDelay: "390ms" }}>
-              <h2 className="cc-label">Social</h2>
-              <div className="cc-socials">
-                {listedSocials.map((s, i) => (
-                  <a key={i} className="cc-soc" href={s.href} target="_blank" rel="noopener noreferrer" aria-label={s.label}>
-                    <SocialIcon platform={s.label} href={s.href} />
-                    <span>{s.label}</span>
-                  </a>
-                ))}
-              </div>
-            </section>
+          {/* Social media: a row of round logo buttons just above the footer text. */}
+          {bottomSocials.length > 0 && (
+            <nav className="cc-social-row cc-in" style={{ animationDelay: "390ms" }} aria-label="Social media">
+              {bottomSocials.map((sc, i) => (
+                <a key={i} className="cc-soc-ico" href={sc.href} target="_blank" rel="noopener noreferrer" aria-label={sc.label} title={sc.label}>
+                  <SocialIcon platform={sc.label} href={sc.href} />
+                </a>
+              ))}
+            </nav>
           )}
 
           {/* Footer: two lines — bold line 1, regular line 2. */}
@@ -829,6 +820,29 @@ body {
   overflow-wrap: anywhere;
   line-height: 1.4;
 }
+/* Social media row (just above the footer) */
+.cc-social-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  padding: 30px 0 0;
+}
+.cc-soc-ico {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+  color: var(--cc-brand);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--cc-line);
+  transition: background .15s, color .15s, border-color .15s, transform .15s;
+}
+.cc-soc-ico svg { width: 20px; height: 20px; }
+.cc-soc-ico svg:not(.cc-fill) { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.cc-soc-ico:hover { background: var(--cc-brand); border-color: var(--cc-brand); color: #fff; transform: translateY(-2px); }
 /* Filled logos (WhatsApp): override the outline-icon defaults. */
 .cc-page svg.cc-fill { fill: currentColor !important; stroke: none !important; }
 .cc-go {
@@ -866,7 +880,7 @@ body {
 .cc-soc:hover { background: var(--cc-brand-soft); border-color: var(--cc-brand); }
 
 /* Footer */
-.cc-foot { padding: 30px 0 4px; text-align: center; }
+.cc-foot { padding: 26px 0 4px; text-align: center; }
 .cc-foot-line1 { font-size: 12px; font-weight: 600; color: var(--cc-muted); margin-bottom: 3px; }
 .cc-foot-line2 { font-size: 11px; font-weight: 400; color: var(--cc-muted); opacity: .7; }
 
