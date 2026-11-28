@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+
 /**
  * ContactCardClient — the interactive contact card rendered on the
  * hidden public route /contact/[code]?sharer_id=X.
@@ -103,9 +105,9 @@ function SaveIcon() {
     <svg viewBox="0 0 24 24"><path d="M12 3v12M7 11l5 5 5-5M4 20h16" /></svg>
   );
 }
-function PersonAddIcon() {
+function ShareIcon() {
   return (
-    <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" /><path d="M18 6v6M15 9h6" /></svg>
+    <svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4" /></svg>
   );
 }
 
@@ -211,12 +213,94 @@ function brandVariables(hex: string): { brand: string; soft: string } | null {
   return { brand: `#${rgb}`, soft: `#${rgb}1f` };
 }
 
+/**
+ * Android only: an "intent" link that makes Chrome open the Contacts app's
+ * "Add contact" screen directly, pre-filled with this card's details (name,
+ * company, job title, two phones, two emails, address, notes). If the phone
+ * cannot handle it, Chrome falls back to the normal .vcf link instead.
+ * (A vCard file on Android is otherwise only downloaded, not opened.)
+ */
+function androidContactIntent(d: ContactCardData, fallbackUrl: string): string {
+  const enc = encodeURIComponent;
+  const extras: [string, string | undefined][] = [
+    ["name", d.name],
+    ["company", d.organization],
+    ["job_title", d.role],
+    ["phone", d.phones[0]?.number],
+    ["secondary_phone", d.phones[1]?.number],
+    ["email", d.emails[0]?.address],
+    ["secondary_email", d.emails[1]?.address],
+    ["postal", d.officeAddress],
+    ["notes", [d.websiteUrl, d.bio].filter(Boolean).join("\n")],
+  ];
+  const parts = extras
+    .filter(([, v]) => v && v.trim())
+    .map(([k, v]) => `S.${k}=${enc((v as string).trim().slice(0, 500))}`);
+  return `intent:#Intent;action=android.intent.action.INSERT;type=vnd.android.cursor.dir/contact;${parts.join(";")};S.browser_fallback_url=${enc(fallbackUrl)};end`;
+}
+
 export default function ContactCardClient({ data }: { data: ContactCardData }) {
   // ── Save contact — server-side vCard link ──
   // A plain <a href> navigation to the .vcf URL is what triggers the
   // phone's native "add to contacts" sheet/tab (iOS contact preview,
   // Android Contacts). No Blob, no manual download step.
   const vcardHref = `/contact/${data.cardCode}/vcard?sharer_id=${data.sharerId}`;
+
+  // iPhone: the plain link below already opens the "Add Contact" sheet.
+  // Android: open the Contacts "Add contact" screen directly (see above).
+  // Computers have no phone contacts app, so they get the .vcf file.
+  // "Share Contact": on phones/tablets it opens the device's own share sheet
+  // (WhatsApp, Messages, email, ...). On computers — or when the device has no
+  // share sheet — it opens a small menu of sharing options instead.
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareNote, setShareNote] = useState("");
+  const shareText = data.role ? `${data.name} — ${data.role}` : data.name;
+  const shareUrl = data.publicUrl;
+
+  const copyShareLink = async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setShareNote("Link copied!");
+    } catch {
+      window.prompt("Copy this link to share the contact:", shareUrl);
+    }
+    window.setTimeout(() => setShareNote(""), 2200);
+  };
+
+  const handleShare = async () => {
+    const isPhone =
+      typeof navigator !== "undefined" &&
+      (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || navigator.maxTouchPoints > 1);
+    if (isPhone && typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title: data.name, text: shareText, url: shareUrl });
+        return;
+      } catch (err) {
+        // The person closed the share sheet: nothing more to do.
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        // Anything else (sharing blocked): fall through to the menu.
+      }
+    }
+    setShareOpen(true);
+  };
+
+  const u = encodeURIComponent(shareUrl);
+  const t = encodeURIComponent(shareText);
+  const shareTargets: { label: string; href: string }[] = [
+    { label: "WhatsApp", href: `https://wa.me/?text=${t}%20${u}` },
+    { label: "Telegram", href: `https://t.me/share/url?url=${u}&text=${t}` },
+    { label: "Facebook", href: `https://www.facebook.com/sharer/sharer.php?u=${u}` },
+    { label: "X (Twitter)", href: `https://twitter.com/intent/tweet?text=${t}&url=${u}` },
+    { label: "LinkedIn", href: `https://www.linkedin.com/sharing/share-offsite/?url=${u}` },
+    { label: "Email", href: `mailto:?subject=${t}&body=${t}%0A${u}` },
+    { label: "SMS", href: `sms:?&body=${t}%20${u}` },
+  ];
+
+  const handleSaveContact = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (typeof navigator === "undefined" || !/Android/i.test(navigator.userAgent)) return;
+    e.preventDefault();
+    window.location.href = androidContactIntent(data, `${window.location.origin}${vcardHref}`);
+  };
 
   const hasPhones = data.phones.length > 0;
   const hasEmails = data.emails.length > 0;
@@ -294,14 +378,13 @@ export default function ContactCardClient({ data }: { data: ContactCardData }) {
               the server-side vCard URL (/contact/<code>/vcard?sharer_id=...).
               Visiting a text/vcard URL opens the phone's native save-contact
               sheet/tab directly (iOS contact preview / Android Contacts) —
-              no Blob download step. The secondary .vcf button forces a file
-              download for desktop users. */}
-          <a className="cc-act cc-primary" href={vcardHref}>
-            <SaveIcon /> Save to Contact
+              no Blob download step. The secondary button shares the card link. */}
+          <a className="cc-act cc-primary" href={vcardHref} onClick={handleSaveContact}>
+            <SaveIcon /> Save Contact
           </a>
-          <a className="cc-act" href={vcardHref} download={`${data.name.toLowerCase().replace(/\s+/g, "-")}.vcf`} aria-label="Download contact file">
-            <PersonAddIcon /> .vcf
-          </a>
+          <button type="button" className="cc-act" onClick={() => void handleShare()} aria-label="Share this contact">
+            <ShareIcon /> Share Contact
+          </button>
         </div>
 
         {hasPhones && (
@@ -376,6 +459,28 @@ export default function ContactCardClient({ data }: { data: ContactCardData }) {
           <div className="cc-foot-line1">{data.footerTextLine1 || data.siteName}</div>
           <div className="cc-foot-line2">{data.footerTextLine2 || "Powered by V-Chitra"}</div>
         </div>
+        {shareOpen && (
+          <div className="cc-share-overlay" role="dialog" aria-modal="true" aria-label="Share this contact" onClick={() => setShareOpen(false)}>
+            <div className="cc-share-sheet" onClick={(e) => e.stopPropagation()}>
+              <div className="cc-share-head">
+                <span>Share contact</span>
+                <button type="button" className="cc-share-close" onClick={() => setShareOpen(false)} aria-label="Close">
+                  &times;
+                </button>
+              </div>
+              <div className="cc-share-grid">
+                {shareTargets.map((tg) => (
+                  <a key={tg.label} className="cc-share-opt" href={tg.href} target="_blank" rel="noopener noreferrer" onClick={() => setShareOpen(false)}>
+                    {tg.label}
+                  </a>
+                ))}
+                <button type="button" className="cc-share-opt cc-share-copy" onClick={() => void copyShareLink()}>
+                  {shareNote || "Copy link"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </main>
 
       {/*Removed the share sheet (the QR + copy-link modal was
@@ -445,10 +550,11 @@ body {
 .cc-card {
   width: 100%;
   max-width: 420px;
-  background: var(--cc-surface);
-  border: 1px solid var(--cc-line);
-  border-radius: 18px;
-  box-shadow: var(--cc-shadow);
+  /* No box: the content sits straight on the black page background. */
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
   overflow: hidden;
 }
 /* RESTORED .cc-top, .cc-logo, .cc-logo-img, .cc-mark CSS rules.
@@ -659,6 +765,71 @@ body {
 .cc-soc:hover {
   color: var(--cc-brand);
   border-color: var(--cc-brand);
+}
+.cc-share-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+  padding: 16px;
+}
+.cc-share-sheet {
+  width: 100%;
+  max-width: 420px;
+  border-radius: 16px;
+  padding: 16px;
+  background: var(--cc-surface, #161514);
+  border: 1px solid var(--cc-line);
+  color: var(--cc-text);
+}
+@media (min-width: 560px) {
+  .cc-share-overlay { align-items: center; }
+}
+.cc-share-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.cc-share-close {
+  border: none;
+  background: transparent;
+  color: var(--cc-muted);
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 4px;
+}
+.cc-share-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.cc-share-opt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--cc-line);
+  background: transparent;
+  color: var(--cc-text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+}
+.cc-share-opt:hover { border-color: var(--cc-brand); }
+.cc-share-copy {
+  background: var(--cc-brand);
+  border-color: var(--cc-brand);
+  color: #fff;
 }
 .cc-foot {
   border-top: 1px solid var(--cc-line);
