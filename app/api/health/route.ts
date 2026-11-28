@@ -3,6 +3,7 @@ import { db, describeDbError } from "@/lib/db";
 import { getSetupStatus } from "@/lib/auto-setup";
 import { checkDatabaseUrl } from "@/lib/db-url-check";
 import { ensureDatabaseUrl } from "@/lib/db-env";
+import { runDatabaseProbe } from "@/lib/db-probe";
 
 /**
  * GET /api/health — is the database reachable and set up?
@@ -14,7 +15,7 @@ import { ensureDatabaseUrl } from "@/lib/db-env";
  */
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: Request) {
   const source = ensureDatabaseUrl();
   const url = process.env.DATABASE_URL || "";
   const urlFormat = !url
@@ -37,8 +38,11 @@ export async function GET() {
     errorType = info.name;
   }
 
+  // ?probe=1 — independent login test with a plain MySQL client (see lib/db-probe.ts).
+  const probe = new URL(req.url).searchParams.get("probe") === "1" ? await runDatabaseProbe() : undefined;
+
   return NextResponse.json(
-    { ok: database === "ok", database, code, errorType, urlFormat, urlSource: source, urlProblems: checkDatabaseUrl(url), setup: getSetupStatus() },
+    { ok: database === "ok", ...(probe ? { probe } : {}), database, code, errorType, urlFormat, urlSource: source, urlProblems: checkDatabaseUrl(url), setup: getSetupStatus() },
     { status: database === "ok" ? 200 : 503, headers: { "Cache-Control": "no-store" } }
   );
 }
