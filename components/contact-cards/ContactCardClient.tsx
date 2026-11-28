@@ -298,12 +298,10 @@ export default function ContactCardClient({ data }: { data: ContactCardData }) {
   // so it is left out of the Phone list (extra WhatsApp numbers are still listed).
   const firstWaIndex = data.phones.findIndex((p) => p.type === "whatsapp");
   const listedPhones = data.phones.filter((_, i) => i !== firstWaIndex);
-  // The website already appears in "Office & web", so a "Website" link (or one that
-  // points to the same address) is left out of the Social section.
-  const normUrl = (u: string) => u.trim().toLowerCase().replace(/^https?:\/\/(www\.)?/, "").replace(/\/+$/, "");
-  const listedSocials = data.socials.filter(
-    (sc) => sc.label.trim().toLowerCase() !== "website" && !(data.websiteUrl && normUrl(sc.href) === normUrl(data.websiteUrl))
-  );
+  // The website already appears in "Office & web", so a social link whose
+  // platform is "Website" is left out of the social row. (Other links are always
+  // shown — even if the address happens to equal the website.)
+  const listedSocials = data.socials.filter((sc) => sc.label.trim().toLowerCase() !== "website");
   const hasPhones = listedPhones.length > 0;
   const hasEmails = data.emails.length > 0;
   const hasOffice = !!data.officeAddress;
