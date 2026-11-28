@@ -55,3 +55,7 @@ server.log
 /skills/
 # runtime-uploaded images (served by /uploads/[...path] route handler)
 storage/
+
+# temporary Next.js config compilation artifacts
+*.next.config.*
+next.config.compiled.js
