@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db, describeDbError } from "@/lib/db";
 import { getSetupStatus } from "@/lib/auto-setup";
+import { checkDatabaseUrl } from "@/lib/db-url-check";
 
 /**
  * GET /api/health — is the database reachable and set up?
@@ -35,7 +36,7 @@ export async function GET() {
   }
 
   return NextResponse.json(
-    { ok: database === "ok", database, code, errorType, urlFormat, setup: getSetupStatus() },
+    { ok: database === "ok", database, code, errorType, urlFormat, urlProblems: checkDatabaseUrl(url), setup: getSetupStatus() },
     { status: database === "ok" ? 200 : 503, headers: { "Cache-Control": "no-store" } }
   );
 }
