@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { existsSync, statSync } from "fs";
 import { readFile } from "fs/promises";
 import path from "path";
+import { getStoredImage } from "@/lib/stored-images";
 
 /**
  * GET /uploads/<filename> — serves uploaded images at runtime.
@@ -44,7 +45,22 @@ export async function GET(_req: Request, { params }: { params: Promise<{ path: s
   const mime = MIME_BY_EXT[ext];
   if (!mime) return notFound();
 
-  // Search order: storage/uploads (runtime uploads) → public/uploads (legacy).
+  // 1) The database (where uploads are stored now — survives redeploys).
+  const stored = await getStoredImage(name);
+  if (stored) {
+    return new NextResponse(new Uint8Array(stored.data), {
+      status: 200,
+      headers: {
+        "Content-Type": stored.contentType,
+        "Content-Length": String(stored.data.length),
+        // Names can be renamed/reused, so no "immutable": a short cache keeps it fast but fresh.
+        "Cache-Control": "public, max-age=300, stale-while-revalidate=3600",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  }
+
+  // 2) Search order: storage/uploads (older runtime uploads) → public/uploads (legacy).
   const candidates = [
     path.join(process.cwd(), "storage", "uploads", name),
     path.join(process.cwd(), "public", "uploads", name),

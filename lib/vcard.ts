@@ -2,6 +2,7 @@ import { existsSync, statSync } from "fs";
 import { readFile } from "fs/promises";
 import path from "path";
 import type { ContactCard } from "@prisma/client";
+import { getStoredImage } from "@/lib/stored-images";
 
 /**
  * Server-side vCard 3.0 builder for the public contact card.
@@ -90,6 +91,14 @@ async function loadPhotoDataUrl(avatar: string | null): Promise<{ base64: string
   if (rest.includes("/") || rest.includes("..") || !/^[A-Za-z0-9._-]+$/.test(rest)) return null;
   const fileName = relPath.replace(/^uploads\//, "");
   if (!/^[A-Za-z0-9._-]+$/.test(fileName)) return null;
+
+  // Uploaded images live in the database first.
+  if (matchedPrefix === "uploads/") {
+    const stored = await getStoredImage(fileName);
+    if (stored && stored.data.length <= 1_500_000) {
+      return { base64: stored.data.toString("base64"), mime: stored.contentType };
+    }
+  }
 
   const publicDir = path.resolve(process.cwd(), "public");
   const storageDir = path.resolve(process.cwd(), "storage");

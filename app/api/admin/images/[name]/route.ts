@@ -58,18 +58,49 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ name: 
     if (path.basename(to) !== newName || path.basename(from) !== name) {
       return NextResponse.json({ ok: false, error: "Not an uploaded image" }, { status: 400 });
     }
-    const stat = statSync(from, { throwIfNoEntry: false });
-    if (!stat || !stat.isFile()) {
-      return NextResponse.json({ ok: false, error: "Image not found" }, { status: 404 });
-    }
-    if (existsSync(to)) {
-      return NextResponse.json(
-        { ok: false, error: `The name "${newName}" is already used by another image. Choose a different name.` },
-        { status: 409 }
-      );
-    }
 
-    await rename(from, to);
+    // Is it a database image (the normal case) or an older file-based one?
+    const dbRow = await db.uploadedImage.findUnique({ where: { name }, select: { size: true, updatedAt: true } }).catch(() => null);
+    const nameTaken = async () =>
+      existsSync(to) ||
+      existsSync(path.join(process.cwd(), "public", "uploads", newName)) ||
+      !!(await db.uploadedImage.findUnique({ where: { name: newName }, select: { name: true } }).catch(() => null));
+
+    let size = 0;
+    let modified = new Date().toISOString();
+    let undoRename: () => Promise<void>;
+
+    if (dbRow) {
+      if (await nameTaken()) {
+        return NextResponse.json(
+          { ok: false, error: `The name "${newName}" is already used by another image. Choose a different name.` },
+          { status: 409 }
+        );
+      }
+      await db.uploadedImage.update({ where: { name }, data: { name: newName } });
+      size = dbRow.size;
+      modified = dbRow.updatedAt.toISOString();
+      undoRename = async () => {
+        await db.uploadedImage.update({ where: { name: newName }, data: { name } }).catch(() => {});
+      };
+    } else {
+      const stat = statSync(from, { throwIfNoEntry: false });
+      if (!stat || !stat.isFile()) {
+        return NextResponse.json({ ok: false, error: "Image not found" }, { status: 404 });
+      }
+      if (await nameTaken()) {
+        return NextResponse.json(
+          { ok: false, error: `The name "${newName}" is already used by another image. Choose a different name.` },
+          { status: 409 }
+        );
+      }
+      await rename(from, to);
+      size = stat.size;
+      modified = stat.mtime.toISOString();
+      undoRename = async () => {
+        await rename(to, from).catch(() => {});
+      };
+    }
 
     // Keep every link to this image working.
     const oldUrl = `/uploads/${name}`;
@@ -94,13 +125,13 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ name: 
     } catch (dbErr) {
       // The file is already renamed — put it back so nothing is left half-done.
       console.error("[images:rename] updating links failed, reverting", dbErr);
-      await rename(to, from).catch(() => {});
+      await undoRename();
       return NextResponse.json({ ok: false, error: "Could not rename the image. Nothing was changed." }, { status: 500 });
     }
 
     return NextResponse.json({
       ok: true,
-      image: { name: newName, url: newUrl, size: stat.size, modified: stat.mtime.toISOString() },
+      image: { name: newName, url: newUrl, size, modified },
     });
   } catch (err) {
     console.error("[images:rename]", err);
@@ -132,6 +163,11 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ name:
       return NextResponse.json({ ok: false, error: "Not an uploaded image" }, { status: 400 });
     }
 
+    // Database images (the normal case) are deleted from the database.
+    const removed = await db.uploadedImage.deleteMany({ where: { name } }).catch(() => ({ count: 0 }));
+    if (removed.count > 0) return NextResponse.json({ ok: true });
+
+    // Older file-based images.
     const target = path.join(uploadsDir(), name);
     if (path.basename(target) !== name) {
       return NextResponse.json({ ok: false, error: "Not an uploaded image" }, { status: 400 });

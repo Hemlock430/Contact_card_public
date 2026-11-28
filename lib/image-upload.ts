@@ -1,8 +1,8 @@
 import { randomBytes } from "crypto";
-import { existsSync, mkdirSync } from "fs";
-import { writeFile } from "fs/promises";
+import { existsSync } from "fs";
 import path from "path";
 import sharp from "sharp";
+import { db } from "@/lib/db";
 
 /**
  * Shared server-side save for admin image uploads.
@@ -20,7 +20,8 @@ import sharp from "sharp";
  *   • Normalized with sharp: auto-rotate from EXIF, capped at 1200×1200
  *     (keeps transparency for PNG logos), which also strips EXIF/GPS data.
  *   • Keeps the original file name (URL-safe; numbered if already taken).
- *   • Written to <project>/storage/uploads/ — OUTSIDE public/, because
+ *   • Stored in the database (UploadedImage) so uploads survive redeploys.
+ *     (Older versions wrote to <project>/storage/uploads/ — OUTSIDE public/, because
  *     Next.js only serves files that existed in public/ at build time;
  *     runtime-uploaded files are served by the /uploads/[...path] route
  *     handler instead. Returns the public path /uploads/<name>.
@@ -83,9 +84,6 @@ export async function saveUploadedImage(file: unknown): Promise<SaveImageResult>
   const isPng = format === "png";
   const outBuffer = isPng ? await pipeline.png().toBuffer() : await pipeline.jpeg({ quality: 88 }).toBuffer();
 
-  const dir = uploadsDir();
-  if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-
   // Keep the file's own name from the admin's computer (made URL-safe: spaces
   // become dashes, odd characters are dropped). Never overwrite an existing
   // image — a taken name gets "-2", "-3", … A name with no usable characters
@@ -96,15 +94,30 @@ export async function saveUploadedImage(file: unknown): Promise<SaveImageResult>
   const ext = isPng ? ".png" : originalExt === ".jpeg" ? ".jpeg" : ".jpg";
   const base = makeSafeImageBaseName(stem, "") || `${Date.now()}-${randomBytes(4).toString("hex")}`;
 
+  // The image is stored in the database (table UploadedImage), not in a folder:
+  // hosting that rebuilds the app folder on every deploy would delete files.
+  const legacyTaken = (candidate: string) =>
+    existsSync(path.join(uploadsDir(), candidate)) ||
+    existsSync(path.join(process.cwd(), "public", "uploads", candidate));
+
   let name = "";
   for (let n = 1; n <= 500; n++) {
     const candidate = n === 1 ? `${base}${ext}` : `${base}-${n}${ext}`;
+    if (legacyTaken(candidate)) continue;
     try {
-      await writeFile(path.join(dir, candidate), outBuffer, { flag: "wx" }); // "wx": fail if it exists
+      await db.uploadedImage.create({
+        data: {
+          name: candidate,
+          contentType: isPng ? "image/png" : "image/jpeg",
+          size: outBuffer.length,
+          data: new Uint8Array(outBuffer),
+        },
+      });
       name = candidate;
       break;
     } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
+      // P2002 = that name is already used in the database: try the next number.
+      if ((err as { code?: string }).code !== "P2002") throw err;
     }
   }
   if (!name) {

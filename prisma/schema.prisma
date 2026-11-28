@@ -176,3 +176,18 @@ model SiteSettings {
   defaultCard   String?  @db.Text
   updatedAt     DateTime @updatedAt
 }
+
+// ── Uploaded images (stored in the database, so they survive every redeploy) ─
+
+/// Admin-uploaded JPEG/PNG images (team photos, card logos, QR icons). They live
+/// in the database instead of a folder on the server because hosting such as
+/// Hostinger rebuilds the app folder on every deploy and would delete uploaded
+/// files. `name` is the public file name served at /uploads/<name>.
+model UploadedImage {
+  name        String   @id
+  contentType String
+  size        Int
+  data        Bytes    @db.LongBlob
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}

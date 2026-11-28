@@ -3,6 +3,7 @@ import { apiAdmin } from "@/lib/api-auth";
 import { existsSync, readdirSync, statSync } from "fs";
 import path from "path";
 import { saveUploadedImage, uploadsDir } from "@/lib/image-upload";
+import { db } from "@/lib/db";
 
 /**
  * /api/admin/images — the Images library (the restored media library).
@@ -30,9 +31,29 @@ const CONTENT_TYPE_BY_EXT: Record<string, string> = {
 export async function GET() {
   const { error } = await apiAdmin(); if (error) return error;
   try {
+    // Uploads live in the database (they survive redeploys).
+    let dbImages: { name: string; url: string; size: number; contentType: string; modified: string }[] = [];
+    try {
+      const rows = await db.uploadedImage.findMany({
+        select: { name: true, contentType: true, size: true, updatedAt: true },
+      });
+      dbImages = rows.map((r) => ({
+        name: r.name,
+        url: `/uploads/${r.name}`,
+        size: r.size,
+        contentType: r.contentType,
+        modified: r.updatedAt.toISOString(),
+      }));
+    } catch {
+      dbImages = []; // table not created yet: just show the older files
+    }
+    const dbNames = new Set(dbImages.map((i) => i.name));
+
+    // Older uploads that were saved as files (they vanish on a redeploy, but may still exist).
     const dir = uploadsDir();
     const names = existsSync(dir) ? readdirSync(dir) : [];
-    const images = names
+    const fileImages = names
+      .filter((n) => !dbNames.has(n))
       .filter((n) => LISTED_EXTENSIONS.has(path.extname(n).toLowerCase()))
       .flatMap((n) => {
         const full = path.join(dir, n);
@@ -51,7 +72,8 @@ export async function GET() {
           return []; // vanished between readdir and stat — skip it
         }
       })
-      .sort((a, b) => (a.modified < b.modified ? 1 : -1));
+      ;
+    const images = [...dbImages, ...fileImages].sort((a, b) => (a.modified < b.modified ? 1 : -1));
     return NextResponse.json({ ok: true, images });
   } catch (err) {
     console.error("[images:list]", err);

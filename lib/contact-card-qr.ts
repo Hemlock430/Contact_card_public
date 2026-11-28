@@ -2,6 +2,7 @@ import QRCode from "qrcode";
 import { existsSync } from "fs";
 import path from "path";
 import { db } from "@/lib/db";
+import { getStoredImage } from "@/lib/stored-images";
 
 async function loadLogoFromPath(logoPath: string): Promise<{ buffer: Buffer; mime: string } | null> {
   // SSRF hardening: reject all remote URLs; logos must be local files.
@@ -15,6 +16,25 @@ async function loadLogoFromPath(logoPath: string): Promise<{ buffer: Buffer; mim
   // bundled assets live in public/. "/uploads/<file>" is looked up in both,
   // every other path only under public/. Both roots are resolved and checked
   // so "../" cannot escape them.
+  // Uploaded images live in the database first.
+  if (relPath.startsWith("uploads/")) {
+    const stored = await getStoredImage(relPath.slice("uploads/".length));
+    if (stored) {
+      let buffer = stored.data;
+      let mime = stored.contentType;
+      if (buffer.length > 48 * 1024) {
+        try {
+          const sharp = (await import("sharp")).default;
+          buffer = await sharp(buffer, { failOn: "error" }).resize(128, 128, { fit: "inside" }).png().toBuffer();
+          mime = "image/png";
+        } catch {
+          /* fall through with the original bytes */
+        }
+      }
+      return { buffer, mime };
+    }
+  }
+
   const publicDir = path.resolve(process.cwd(), "public");
   const storageDir = path.resolve(process.cwd(), "storage", "uploads");
   const candidates: string[] = [];
