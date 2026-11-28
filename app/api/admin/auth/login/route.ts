@@ -3,12 +3,13 @@ import { verifyPassword, createSession } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { signTwoFactorTempToken } from "@/lib/2fa";
 import { checkOrigin } from "@/lib/csrf";
+import { classifyDbError, logDbHealthyOnce } from "@/lib/db-errors";
 // (issue #7c): Migrated from the in-memory rate limiter
 // (lib/auth-rate-limit.ts) to the persistent DB-backed one
 // (lib/rate-limit-db.ts::checkRateLimit / resetRateLimit, already used by
 // /api/analytics/track/route.ts). Brute-force lockouts now survive server
 // restarts and redeploys, and work correctly across multiple server
-// instances (since they share the same SQLite database).
+// instances (since they share the same database).
 //
 // Behavior preserved:
 //   • Pre-flight check: if the IP is already over the limit, we 429
@@ -104,6 +105,9 @@ export async function POST(req: Request) {
     // enumerate which emails exist in the database. The rate-limit
     // counter was already incremented by the preflight checkRateLimit
     // call above — no need to call it again here ( fix).
+    // The lookup above succeeded, so the database is reachable.
+    logDbHealthyOnce("login");
+
     if (!user) {
       return NextResponse.json(INVALID_CREDENTIALS_401, { status: 401 });
     }
@@ -170,7 +174,20 @@ export async function POST(req: Request) {
       },
     });
   } catch (error) {
-    console.error("Login API error:", error);
+    const info = classifyDbError(error);
+    if (info.isDbError) {
+      // Safe diagnostics only: error class + Prisma code. Never the message,
+      // connection string, credentials, cookies or tokens.
+      console.error(`[login] database error: ${info.type}${info.code ? ` (${info.code})` : ""}`);
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "The service is temporarily unavailable. Please try again later.",
+        },
+        { status: 503 }
+      );
+    }
+    console.error(`[login] unexpected error: ${info.type}`);
     return NextResponse.json(
       { ok: false, error: "Internal server error" },
       { status: 500 }

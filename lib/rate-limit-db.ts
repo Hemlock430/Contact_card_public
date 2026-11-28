@@ -1,5 +1,5 @@
 /**
- * Part 7 — SQLite-based persistent rate limiting.
+ * Part 7 — database-backed persistent rate limiting (MySQL/MariaDB via Prisma).
  *
  * Replaces the in-memory `new Map()` rate limiters scattered across
  * API routes. This implementation uses a dedicated Prisma model
@@ -42,9 +42,8 @@ export async function checkRateLimit(
   // Check DB availability once
   if (!dbChecked) {
     try {
-      // Verify the RateLimitEntry table exists in the connected database
-      // (works in both PostgreSQL and SQLite with double-quoted identifiers).
-      await db.$queryRaw`SELECT 1 FROM "RateLimitEntry" LIMIT 1`;
+      // Verify the RateLimitEntry table exists in the connected database.
+      await db.rateLimitEntry.findFirst({ select: { id: true } });
       useDb = true;
     } catch {
       useDb = false;
@@ -54,34 +53,22 @@ export async function checkRateLimit(
 
   if (useDb) {
     try {
-      // Clean up expired entries for this key (opportunistic)
-      await db.$executeRaw`DELETE FROM "RateLimitEntry" WHERE "key" = ${key} AND "windowStart" < ${windowStart}`;
+      // Drop this key's counter if its window already expired.
+      await db.rateLimitEntry.deleteMany({
+        where: { key, windowStart: { lt: windowStart } },
+      });
 
-      // Generate a cuid2-style id client-side because raw INSERTs bypass
-      // Prisma's @default(cuid()). The id is only used on INSERT (the
-      // ON CONFLICT UPDATE branch never touches it).
-      const newId = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
-
-      // Atomic upsert via ON CONFLICT — concurrent first-time callers
-      // both hit the UPSERT and the count is incremented atomically.
-      // Double-quoted identifiers preserve mixed-case column/table names in PostgreSQL.
+      // Atomic upsert + increment (portable: works on MySQL/MariaDB and
+      // PostgreSQL; no raw SQL). If the row was just deleted above, a fresh
+      // one starts at count 1 with a new window.
       const nowDate = new Date(now);
-      const upserted = await db.$queryRaw<{ count: number; windowStart: Date }[]>`
-        INSERT INTO "RateLimitEntry" ("id", "key", "count", "windowStart")
-        VALUES (${newId}, ${key}, 1, ${nowDate})
-        ON CONFLICT("key") DO UPDATE SET
-          "count" = CASE
-            WHEN "RateLimitEntry"."windowStart" < ${windowStart} THEN 1
-            ELSE "RateLimitEntry"."count" + 1
-          END,
-          "windowStart" = CASE
-            WHEN "RateLimitEntry"."windowStart" < ${windowStart} THEN ${nowDate}
-            ELSE "RateLimitEntry"."windowStart"
-          END
-        RETURNING "count", "windowStart"
-      `;
+      const entry = await db.rateLimitEntry.upsert({
+        where: { key },
+        create: { key, count: 1, windowStart: nowDate },
+        update: { count: { increment: 1 } },
+        select: { count: true, windowStart: true },
+      });
 
-      const entry = upserted[0];
       const entryStart = new Date(entry.windowStart).getTime();
       const inWindow = now - entryStart <= windowMs;
 
@@ -139,7 +126,7 @@ export async function resetRateLimit(identifier: string, action: string): Promis
   memoryLimiter.delete(key);
   if (useDb) {
     try {
-      await db.$executeRaw`DELETE FROM "RateLimitEntry" WHERE "key" = ${key}`;
+      await db.rateLimitEntry.deleteMany({ where: { key } });
     } catch { /* ignore */ }
   }
 }

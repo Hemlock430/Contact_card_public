@@ -22,7 +22,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "mysql"
   url      = env("DATABASE_URL")
 }
 
@@ -36,10 +36,10 @@ model AdminUser {
   role                 String       @default("ADMIN")
   active               Boolean      @default(true)
   mustChangePassword   Boolean      @default(true)
-  profileImage         String?
-  twoFactorSecret      String?
+  profileImage         String?      @db.Text
+  twoFactorSecret      String?      @db.Text
   twoFactorEnabled     Boolean      @default(false)
-  twoFactorBackupCodes String?
+  twoFactorBackupCodes String?      @db.Text
   createdAt            DateTime     @default(now())
   updatedAt            DateTime     @updatedAt
   sessions             Session[]
@@ -52,9 +52,9 @@ model Session {
   id           String    @id @default(cuid())
   adminUserId  String
   token        String    @unique
-  browser      String
-  device       String
-  os           String
+  browser      String    @db.VarChar(255)
+  device       String    @db.VarChar(255)
+  os           String    @db.VarChar(255)
   ipAddress    String?
   loginAt      DateTime  @default(now())
   lastActiveAt DateTime  @default(now())
@@ -102,24 +102,24 @@ model ContactCard {
   // Random 12-char hex string required as ?sharer_id=... — the second secret.
   sharerId    String   @unique
   // Public content
-  avatar         String?
-  bio            String   @default("")
+  avatar         String?  @db.Text
+  bio            String   @db.Text
   // JSON arrays:
   //   phones: [{ label, number, type: "mobile"|"whatsapp"|"office" }]
   //   emails: [{ label, address, type: "work"|"personal" }]
   //   socialLinks: [{ label, href }]
-  phones         String   @default("[]")
-  emails         String   @default("[]")
-  officeAddress  String?
-  websiteUrl     String?
-  socialLinks    String   @default("[]")
+  phones         String   @db.Text
+  emails         String   @db.Text
+  officeAddress  String?  @db.Text
+  websiteUrl     String?  @db.Text
+  socialLinks    String   @db.Text
   // Branding
   organization     String?
-  cardLogoUrl      String?
-  qrCenterIconUrl  String?
+  cardLogoUrl      String? @db.Text
+  qrCenterIconUrl  String? @db.Text
   cardBrandColor   String?
-  footerTextLine1  String?
-  footerTextLine2  String?
+  footerTextLine1  String? @db.VarChar(500)
+  footerTextLine2  String? @db.VarChar(500)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -135,7 +135,7 @@ model PasswordReset {
   expiresAt DateTime
   usedAt    DateTime?
   ipAddress String?
-  userAgent String?
+  userAgent String? @db.Text
 
   @@index([email])
   @@index([expiresAt])
@@ -152,7 +152,7 @@ model PasswordReset {
 model SiteSettings {
   id            String   @id @default("default")
   siteName      String   @default("V-Chitra")
-  studioLogoUrl String?
-  defaultCard   String?
+  studioLogoUrl String?  @db.Text
+  defaultCard   String?  @db.LongText
   updatedAt     DateTime @updatedAt
 }

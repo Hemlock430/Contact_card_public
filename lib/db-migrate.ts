@@ -2,7 +2,7 @@
  * DB schema sync helper.
  *
  * SCHEMA SYNC STRATEGY:
- *   The SQLite schema is synced at server startup via the `predev` and
+ *   The database schema is synced at server startup via the `predev` and
  *   `prebuild` scripts in package.json (`npx prisma db push`). This runs
  *   ONCE before the server starts accepting requests — never during a
  *   request.

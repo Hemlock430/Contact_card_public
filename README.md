@@ -1,6 +1,6 @@
 # Contact Card Studio
 
-A minimal, password-protected digital contact-card system built on **Next.js 16 + Node.js 22 + Prisma + PostgreSQL**.
+A minimal, password-protected digital contact-card system built on **Next.js 16 + Node.js 22 + Prisma + MySQL/MariaDB**.
 
 Two sides only:
 
@@ -17,7 +17,7 @@ Two sides only:
 | --- | --- |
 | Node.js | **22+** (declared in `package.json#engines`) |
 | npm | 11+ |
-| PostgreSQL | any modern version (14+) |
+| MySQL / MariaDB | MySQL 8+ or MariaDB 10.5+ |
 
 ## 2. Quick start
 
@@ -34,7 +34,7 @@ Log in at `http://localhost:3000/superadmin/login` with the seeded credentials.
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
-| `DATABASE_URL` | yes | PostgreSQL connection string |
+| `DATABASE_URL` | yes | MySQL/MariaDB connection string (`mysql://user:pass@host:3306/db`) |
 | `DEFAULT_ADMIN_EMAIL` / `DEFAULT_ADMIN_PASSWORD` | seed only | Admin account created by `npm run seed` (placeholders/weak passwords are rejected) |
 | `NEXTAUTH_SECRET` | yes | Signs the 2FA half-login tokens (`openssl rand -base64 32`) |
 | `NEXT_PUBLIC_SITE_URL` | yes | Public URL — QR codes and share links are built from it. Must match the real domain. |
@@ -47,7 +47,7 @@ Log in at `http://localhost:3000/superadmin/login` with the seeded credentials.
 ## 3. Database
 
 - Schema: `prisma/schema.prisma` — **6 models only**: `AdminUser`, `Session`, `RateLimitEntry`, `PasswordReset`, `ContactCard`, `SiteSettings`.
-- The schema ships with the **PostgreSQL** provider (matches production).
+- The schema uses the **MySQL** provider (works with MariaDB). Create tables with `npm run db:deploy` (applies `prisma/migrations`).
 
 ```bash
 npm run db:push      # apply schema (Prisma db push workflow)
