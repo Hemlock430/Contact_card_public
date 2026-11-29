@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { SOCIAL_ICON_PATHS } from "@/lib/social-icons";
 import { describeAffiliation, websiteLabel, type Affiliation } from "@/lib/affiliations";
+import type { SectionTitles } from "@/lib/section-titles";
 
 /**
  * ContactCardClient — the interactive contact card rendered on the
@@ -41,6 +42,8 @@ export type ContactCardData = {
   organizationUrl: string;
   /** Extra roles / organizations (each with its own optional website). */
   affiliations: Affiliation[];
+  /** Heading of each section (the card's own title, or the default). */
+  sectionTitles: SectionTitles;
   bio: string;
   avatar: string;
   phones: PhoneEntry[];
@@ -459,7 +462,7 @@ export default function ContactCardClient({ data }: { data: ContactCardData }) {
 
           {hasPhones && (
             <section className="cc-panel cc-in" style={{ animationDelay: "240ms" }}>
-              <h2 className="cc-label">Phone</h2>
+              <h2 className="cc-label">{data.sectionTitles.phone}</h2>
               {listedPhones.map((p, i) => {
                 const href = p.type === "whatsapp" ? whatsappHref(p.number) : telHref(p.number);
                 return (
@@ -487,7 +490,7 @@ export default function ContactCardClient({ data }: { data: ContactCardData }) {
           {/* More roles & organizations — each with its own optional website. Sits below Phone. */}
           {data.affiliations.length > 0 && (
             <section className="cc-panel cc-in" style={{ animationDelay: "265ms" }}>
-              <h2 className="cc-label">More roles &amp; organizations</h2>
+              <h2 className="cc-label">{data.sectionTitles.roles}</h2>
               {data.affiliations.map((a, i) => {
                 const content = (
                   <>
@@ -522,7 +525,7 @@ export default function ContactCardClient({ data }: { data: ContactCardData }) {
 
           {hasEmails && (
             <section className="cc-panel cc-in" style={{ animationDelay: "290ms" }}>
-              <h2 className="cc-label">Email</h2>
+              <h2 className="cc-label">{data.sectionTitles.email}</h2>
               {data.emails.map((e, i) => (
                 <a key={i} className="cc-row" href={`mailto:${e.address}`}>
                   <span className="cc-ico"><EmailIcon /></span>
@@ -538,7 +541,7 @@ export default function ContactCardClient({ data }: { data: ContactCardData }) {
 
           {(hasOffice || hasWebsite) && (
             <section className="cc-panel cc-in" style={{ animationDelay: "340ms" }}>
-              <h2 className="cc-label">Office &amp; web</h2>
+              <h2 className="cc-label">{data.sectionTitles.office}</h2>
               {hasOffice && (
                 <a className="cc-row cc-addr" href={mapsHref} target="_blank" rel="noopener noreferrer">
                   <span className="cc-ico"><MapIcon /></span>

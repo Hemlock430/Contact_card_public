@@ -5,6 +5,7 @@ import CardNotFound from "@/components/public/CardNotFound";
 import { getSiteSettings } from "@/lib/site-settings";
 import { splitOfficeAddress } from "@/lib/office-address";
 import { parseAffiliations } from "@/lib/affiliations";
+import { resolveSectionTitles } from "@/lib/section-titles";
 
 // Public route. HIDDEN — no nav links here. Force-dynamic so admin edits
 // appear immediately on the next card view (30s cache for light protection).
@@ -128,6 +129,7 @@ export default async function ContactCardPage({
     organization: card.organization || "",
     organizationUrl: card.organizationUrl || "",
     affiliations: parseAffiliations(card.affiliations),
+    sectionTitles: resolveSectionTitles(card.sectionTitles),
     bio: card.bio || "",
     avatar: card.avatar || "",
     phones: parseJsonArray(card.phones, isPhone),

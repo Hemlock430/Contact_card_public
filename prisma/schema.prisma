@@ -141,6 +141,12 @@ model ContactCard {
   affiliations     String?    @db.Text
   cardLogoUrl      String?    @db.Text
   qrCenterIconUrl  String?    @db.Text
+  // QR code style as JSON { fg, bg, shape, size } (see lib/qr-style.ts). Null = the default
+  // black-on-white QR with a round medium centre icon.
+  qrStyle          String?    @db.Text
+  // Renamed section headings on the public card, JSON of only the changed ones:
+  // { roles?, phone?, email?, office? } (see lib/section-titles.ts). Null = all default.
+  sectionTitles    String?    @db.Text
   cardBrandColor   String?
   footerTextLine1  String?    @db.Text
   footerTextLine2  String?    @db.Text

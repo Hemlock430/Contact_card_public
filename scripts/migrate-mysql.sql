@@ -105,6 +105,8 @@ CREATE TABLE IF NOT EXISTS `ContactCard` (
     `affiliations` LONGTEXT NULL,
     `cardLogoUrl` LONGTEXT NULL,
     `qrCenterIconUrl` LONGTEXT NULL,
+    `qrStyle` LONGTEXT NULL,
+    `sectionTitles` LONGTEXT NULL,
     `cardBrandColor` VARCHAR(191) NULL,
     `footerTextLine1` LONGTEXT NULL,
     `footerTextLine2` LONGTEXT NULL,

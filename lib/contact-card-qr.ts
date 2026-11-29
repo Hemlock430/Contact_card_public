@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { getStoredImage } from "@/lib/stored-images";
 import { svgToPng } from "@/lib/svg-validate";
 import { buildInlineSvgLogo } from "@/lib/svg-embed";
+import { resolveQrStyle } from "@/lib/qr-style";
 
 /** Fallback only: an SVG icon that can't be inlined as vector is drawn to a PNG this many pixels wide. */
 const QR_ICON_SVG_PX = 256;
@@ -101,7 +102,10 @@ export async function generateContactCardQrSvg(params: {
   teamName: string;
   qrCenterIconUrl?: string | null;
   studioLogoUrl?: string | null;
+  /** QR colours + icon shape/size: a QrStyle, its stored JSON text, or null for the default look. */
+  style?: unknown;
 }): Promise<string> {
+  const style = resolveQrStyle(params.style);
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "");
 
   const underscoreIdx = params.code.lastIndexOf("_");
@@ -112,16 +116,21 @@ export async function generateContactCardQrSvg(params: {
   const longQrUrl = `${siteUrl}/contact/${params.code}?sharer_id=${params.sharerId}`;
   const qrUrl = /^[a-f0-9]{8}$/i.test(shortSuffix) ? shortQrUrl : longQrUrl;
 
+  // A bigger centre icon hides more dots, so it gets a stronger error-correction level (Q recovers
+  // up to 25 % of the code instead of M's 15 %) to keep the QR easy to scan.
   const qrSvg = await QRCode.toString(qrUrl, {
     type: "svg",
-    errorCorrectionLevel: "M",
+    errorCorrectionLevel: style.shape !== "none" && style.size === "large" ? "Q" : "M",
     margin: 1,
     width: 480,
     color: {
-      dark: "#0f0c0a",
-      light: "#ffffff",
+      dark: style.fg,
+      light: style.bg,
     },
   });
+
+  // "No icon": the plain QR code, nothing drawn in the middle.
+  if (style.shape === "none") return qrSvg;
 
   // 4-tier logo fallback:
   // (1) Per-team qrCenterIconUrl
@@ -178,8 +187,9 @@ export async function generateContactCardQrSvg(params: {
   const vbSize = vbMatch ? parseFloat(vbMatch[1]) : 33;
   const cx = Number((vbSize / 2).toFixed(3));
   const cy = Number((vbSize / 2).toFixed(3));
-  const haloRadius = Number((vbSize * 0.125).toFixed(3));
-  const logoRadius = Number((vbSize * 0.105).toFixed(3));
+  const iconScale = style.size === "small" ? 0.8 : style.size === "large" ? 1.25 : 1;
+  const haloRadius = Number((vbSize * 0.125 * iconScale).toFixed(3));
+  const logoRadius = Number((vbSize * 0.105 * iconScale).toFixed(3));
   const logoX = Number((cx - logoRadius).toFixed(3));
   const logoY = Number((cy - logoRadius).toFixed(3));
   const logoDim = Number((logoRadius * 2).toFixed(3));
@@ -203,7 +213,22 @@ export async function generateContactCardQrSvg(params: {
     }
   }
 
-  const clipDef = `<defs><clipPath id="qr-center-logo-clip"><circle cx="${cx}" cy="${cy}" r="${logoRadius}" /></clipPath></defs>`;
+  // Round icon (a circle) or rounded square: the white/background "halo" behind the icon, the
+  // shape the icon is cut to, and the "V" badge used when there is no logo at all.
+  const rounded = style.shape === "rounded";
+  const haloCorner = Number((haloRadius * 0.3).toFixed(3));
+  const logoCorner = Number((logoRadius * 0.3).toFixed(3));
+  const clipShape = rounded
+    ? `<rect x="${logoX}" y="${logoY}" width="${logoDim}" height="${logoDim}" rx="${logoCorner}" />`
+    : `<circle cx="${cx}" cy="${cy}" r="${logoRadius}" />`;
+  const haloTag = rounded
+    ? `<rect x="${Number((cx - haloRadius).toFixed(3))}" y="${Number((cy - haloRadius).toFixed(3))}" width="${Number((haloRadius * 2).toFixed(3))}" height="${Number((haloRadius * 2).toFixed(3))}" rx="${haloCorner}" fill="${style.bg}" />`
+    : `<circle cx="${cx}" cy="${cy}" r="${haloRadius}" fill="${style.bg}" />`;
+  const badgeShape = rounded
+    ? `<rect x="${logoX}" y="${logoY}" width="${logoDim}" height="${logoDim}" rx="${logoCorner}" fill="#7b3f6e" />`
+    : `<circle cx="${cx}" cy="${cy}" r="${logoRadius}" fill="#7b3f6e" />`;
+
+  const clipDef = `<defs><clipPath id="qr-center-logo-clip">${clipShape}</clipPath></defs>`;
   if (vectorLogo) {
     defsTag = clipDef;
     logoImageTag = `<g clip-path="url(#qr-center-logo-clip)">${vectorLogo}</g>`;
@@ -212,17 +237,23 @@ export async function generateContactCardQrSvg(params: {
     defsTag = clipDef;
     logoImageTag = `<image href="data:${logoMime};base64,${logoBase64}" x="${logoX}" y="${logoY}" width="${logoDim}" height="${logoDim}" preserveAspectRatio="xMidYMid slice" clip-path="url(#qr-center-logo-clip)" />`;
   } else {
-    logoImageTag = `<circle cx="${cx}" cy="${cy}" r="${logoRadius}" fill="#7b3f6e" />
+    logoImageTag = `${badgeShape}
       <text x="${cx}" y="${cy}" font-family="Poppins, system-ui, sans-serif" font-size="${fallbackFontSize}" font-weight="600" fill="#ffffff" text-anchor="middle" dominant-baseline="central">V</text>`;
   }
 
   const overlaySvg = `
     ${defsTag}
-    <circle cx="${cx}" cy="${cy}" r="${haloRadius}" fill="#ffffff" />
+    ${haloTag}
     ${logoImageTag}
   </svg>`;
 
   // Function form on purpose: an inlined SVG logo may contain "$" characters, which a plain
   // replacement string would treat as special patterns ($&, $', $$).
   return qrSvg.replace(/<\/svg>\s*$/, () => overlaySvg);
+}
+
+/** The QR code as a PNG picture, size × size pixels (the SVG is drawn sharply at that size). */
+export async function renderQrPng(svg: string, size: number): Promise<Buffer> {
+  const px = Math.min(2048, Math.max(128, Math.round(size) || 1024));
+  return svgToPng(Buffer.from(svg, "utf8"), px);
 }

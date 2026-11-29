@@ -6,6 +6,7 @@ import {
   requiredText,
 } from "./common";
 import { normalizeWebsite } from "@/lib/affiliations";
+import { SECTION_TITLE_MAX } from "@/lib/section-titles";
 
 /**
  * Contact card form schema — the card is fully self-contained now:
@@ -34,6 +35,13 @@ export const contactCardSchema = z.object({
   socialLinksRaw: optionalText("Social links", 2000),
   cardLogoUrl: optionalUrlField,
   qrCenterIconUrl: optionalUrlField,
+  // QR colours / icon shape + size as JSON text, "" = default (see lib/qr-style.ts).
+  qrStyleRaw: optionalText("QR style", 600),
+  // Renamed headings of the public card's sections ("" = keep the default heading).
+  titleRoles: optionalText("Section title", SECTION_TITLE_MAX),
+  titlePhone: optionalText("Section title", SECTION_TITLE_MAX),
+  titleEmail: optionalText("Section title", SECTION_TITLE_MAX),
+  titleOffice: optionalText("Section title", SECTION_TITLE_MAX),
   cardBrandColor: optionalHexColorField("Brand color"),
   footerTextLine1: optionalText("Footer text line 1", 120),
   footerTextLine2: optionalText("Footer text line 2", 120),

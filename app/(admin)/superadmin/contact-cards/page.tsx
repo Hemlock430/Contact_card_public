@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import NextLink from "next/link";
-import { Controller } from "react-hook-form";
+import { Controller, useWatch } from "react-hook-form";
 import { Plus, Trash2, Download, QrCode, Link as LinkIcon, UserRound, Copy, Check, Pencil, Save, X, Globe, PenLine, FolderOpen, Search } from "lucide-react";
 import {
   AdminPageHeader, AdminButton, AdminLoading, AdminEmptyState, AdminToast, AdminModal, AdminInput, AdminTextarea, AdminLabel,
@@ -11,6 +11,8 @@ import {
 import { UploadField } from "@/components/admin/UploadField";
 import { PhoneListEditor, EmailListEditor, SocialListEditor } from "@/components/admin/ContactListEditor";
 import { AffiliationEditor } from "@/components/admin/AffiliationEditor";
+import { QrStyleEditor } from "@/components/admin/QrStyleEditor";
+import { DEFAULT_SECTION_TITLES, SECTION_TITLE_MAX, sectionTitlesToFields } from "@/lib/section-titles";
 import { affiliationsToRaw, describeAffiliation, parseAffiliations } from "@/lib/affiliations";
 import { useConfirm } from "@/components/admin/ConfirmDialog";
 import { useResettableForm } from "@/lib/hooks/use-resettable-form";
@@ -38,6 +40,8 @@ type ContactCard = {
   affiliations: string | null;
   cardLogoUrl: string | null;
   qrCenterIconUrl: string | null;
+  qrStyle: string | null;
+  sectionTitles: string | null;
   cardBrandColor: string | null;
   footerTextLine1: string | null;
   footerTextLine2: string | null;
@@ -73,6 +77,11 @@ const EMPTY_CARD_FORM: ContactCardFormValues = {
   socialLinksRaw: "",
   cardLogoUrl: "",
   qrCenterIconUrl: "",
+  qrStyleRaw: "",
+  titleRoles: "",
+  titlePhone: "",
+  titleEmail: "",
+  titleOffice: "",
   cardBrandColor: "",
   footerTextLine1: "",
   footerTextLine2: "",
@@ -81,7 +90,8 @@ const EMPTY_CARD_FORM: ContactCardFormValues = {
 const CARD_FIELDS = [
   "name", "role", "organization", "organizationUrl", "affiliationsRaw", "bio", "avatar", "phonesRaw", "emailsRaw",
   "officeAddress", "websiteUrl", "socialLinksRaw", "cardLogoUrl",
-  "qrCenterIconUrl", "cardBrandColor", "footerTextLine1", "footerTextLine2",
+  "qrCenterIconUrl", "qrStyleRaw", "titleRoles", "titlePhone", "titleEmail", "titleOffice",
+  "cardBrandColor", "footerTextLine1", "footerTextLine2",
 ] as const;
 
 function buildContactCardPayload(values: ContactCardFormValues, isDraft?: boolean) {
@@ -104,6 +114,11 @@ function buildContactCardPayload(values: ContactCardFormValues, isDraft?: boolea
     socialLinksRaw: values.socialLinksRaw,
     cardLogoUrl: values.cardLogoUrl,
     qrCenterIconUrl: values.qrCenterIconUrl,
+    qrStyleRaw: values.qrStyleRaw,
+    titleRoles: values.titleRoles,
+    titlePhone: values.titlePhone,
+    titleEmail: values.titleEmail,
+    titleOffice: values.titleOffice,
     cardBrandColor: values.cardBrandColor,
     footerTextLine1: values.footerTextLine1,
     footerTextLine2: values.footerTextLine2,
@@ -115,6 +130,7 @@ function ContactCardFormModal({
   open,
   mode,
   editingCardId,
+  editingCardCode,
   editingIsDraft,
   initialValues,
   dataVersion,
@@ -128,6 +144,8 @@ function ContactCardFormModal({
   open: boolean;
   mode: "create" | "edit";
   editingCardId: string | null;
+  /** The saved card's short code (names the downloaded QR file). */
+  editingCardCode: string;
   editingIsDraft: boolean;
   initialValues: ContactCardFormValues;
   dataVersion: number;
@@ -144,6 +162,7 @@ function ContactCardFormModal({
       key={mode === "edit" ? `edit:${editingCardId}:${dataVersion}` : "create"}
       mode={mode}
       editingCardId={editingCardId}
+      editingCardCode={editingCardCode}
       editingIsDraft={editingIsDraft}
       initialValues={initialValues}
       dataVersion={dataVersion}
@@ -160,6 +179,7 @@ function ContactCardFormModal({
 function ContactCardFormModalInner({
   mode,
   editingCardId,
+  editingCardCode,
   editingIsDraft,
   initialValues,
   dataVersion,
@@ -171,6 +191,7 @@ function ContactCardFormModalInner({
 }: {
   mode: "create" | "edit";
   editingCardId: string | null;
+  editingCardCode: string;
   /** Whether the card being edited is currently a draft (false in create mode). */
   editingIsDraft: boolean;
   initialValues: ContactCardFormValues;
@@ -197,6 +218,10 @@ function ContactCardFormModalInner({
     defaultValues: initialValues,
     resetKey: `${mode}:${editingCardId ?? "new"}:${dataVersion}`,
   });
+
+  // What the QR preview needs from the form (so it follows unsaved edits).
+  const watchedName = useWatch({ control, name: "name" }) ?? "";
+  const watchedIcon = useWatch({ control, name: "qrCenterIconUrl" }) ?? "";
 
   const handleBeforeClose = () => (saving ? false : confirmDiscardIfDirty(isDirty, confirm, "contact card"));
   const requestClose = async () => {
@@ -331,6 +356,7 @@ function ContactCardFormModalInner({
         </FormSection>
 
         <FormSection title="More Roles &amp; Organizations" description="Another role at another organization? Add it here, each with its own website.">
+          <AdminInput label={`Heading on the card (default: ${DEFAULT_SECTION_TITLES.roles})`} error={errors.titleRoles?.message} placeholder={DEFAULT_SECTION_TITLES.roles} maxLength={SECTION_TITLE_MAX} {...register("titleRoles")} />
           <Controller
             name="affiliationsRaw"
             control={control}
@@ -341,6 +367,7 @@ function ContactCardFormModalInner({
         </FormSection>
 
         <FormSection title="Phone Numbers" description="Choose the type, then type the number.">
+          <AdminInput label={`Heading on the card (default: ${DEFAULT_SECTION_TITLES.phone})`} error={errors.titlePhone?.message} placeholder={DEFAULT_SECTION_TITLES.phone} maxLength={SECTION_TITLE_MAX} {...register("titlePhone")} />
           <Controller
             name="phonesRaw"
             control={control}
@@ -351,6 +378,7 @@ function ContactCardFormModalInner({
         </FormSection>
 
         <FormSection title="Email Addresses" description="Choose the type, then type the email address.">
+          <AdminInput label={`Heading on the card (default: ${DEFAULT_SECTION_TITLES.email})`} error={errors.titleEmail?.message} placeholder={DEFAULT_SECTION_TITLES.email} maxLength={SECTION_TITLE_MAX} {...register("titleEmail")} />
           <Controller
             name="emailsRaw"
             control={control}
@@ -362,6 +390,7 @@ function ContactCardFormModalInner({
 
         <FormSection title="Office &amp; Web" description="Address, website and social media links.">
           <div className="space-y-4">
+            <AdminInput label={`Heading on the card (default: ${DEFAULT_SECTION_TITLES.office})`} error={errors.titleOffice?.message} placeholder={DEFAULT_SECTION_TITLES.office} maxLength={SECTION_TITLE_MAX} {...register("titleOffice")} />
             <Controller
               name="officeAddress"
               control={control}
@@ -463,6 +492,26 @@ function ContactCardFormModalInner({
             </div>
           </div>
         </FormSection>
+
+        {/* QR code: colors, center icon shape + size, live image preview, PNG/SVG download. */}
+        <div id="qr-code-section">
+          <FormSection title="QR Code" description="Change the colors and the center icon of this card's QR code. The picture updates as you edit.">
+            <Controller
+              name="qrStyleRaw"
+              control={control}
+              render={({ field }) => (
+                <QrStyleEditor
+                  value={field.value ?? ""}
+                  onChange={field.onChange}
+                  cardId={mode === "edit" ? editingCardId : null}
+                  cardCode={editingCardCode}
+                  cardName={watchedName}
+                  iconUrl={watchedIcon}
+                />
+              )}
+            />
+          </FormSection>
+        </div>
       </form>
     </AdminModal>
     {ConfirmDialog}
@@ -556,7 +605,9 @@ export default function ContactCardsPage() {
     setShowModal(true);
   };
 
-  const openEditModal = (card: ContactCard) => {
+  // `focus: "qr"` ("Edit QR" button) opens the editor already scrolled to the QR Code section.
+  const openEditModal = (card: ContactCard, focus?: "qr") => {
+    const titleFields = sectionTitlesToFields(card.sectionTitles);
     setModalMode("edit");
     setEditingCardId(card.id);
     setEditingIsDraft(card.isDraft);
@@ -593,6 +644,11 @@ export default function ContactCardsPage() {
       socialLinksRaw,
       cardLogoUrl: card.cardLogoUrl || "",
       qrCenterIconUrl: card.qrCenterIconUrl || "",
+      qrStyleRaw: card.qrStyle || "",
+      titleRoles: titleFields.roles,
+      titlePhone: titleFields.phone,
+      titleEmail: titleFields.email,
+      titleOffice: titleFields.office,
       cardBrandColor: card.cardBrandColor || "",
       footerTextLine1: card.footerTextLine1 || "",
       footerTextLine2: card.footerTextLine2 || "",
@@ -600,6 +656,10 @@ export default function ContactCardsPage() {
     setPrefilledFromDefault(false);
     setDataVersion((v) => v + 1);
     setShowModal(true);
+    if (focus === "qr") {
+      // The editor opens in the next render; wait a moment, then bring the QR section into view.
+      window.setTimeout(() => document.getElementById("qr-code-section")?.scrollIntoView({ block: "start", behavior: "smooth" }), 450);
+    }
   };
 
   const closeModal = () => setShowModal(false);
@@ -844,6 +904,9 @@ export default function ContactCardsPage() {
                   <Pencil size={14} /> Edit
                 </AdminButton>
                 <AdminActionGroup>
+                  <AdminIconAction tooltip="Edit QR code" onClick={() => openEditModal(card, "qr")}>
+                    <QrCode />
+                  </AdminIconAction>
                   <AdminIconAction tooltip="Download QR code" onClick={() => handleDownloadQr(card)}>
                     <Download />
                   </AdminIconAction>
@@ -927,6 +990,9 @@ export default function ContactCardsPage() {
                 <AdminButton onClick={() => openEditModal(card)}>
                   <Pencil size={14} /> Edit
                 </AdminButton>
+                <AdminButton variant="secondary" onClick={() => openEditModal(card, "qr")}>
+                  <QrCode size={14} /> Edit QR
+                </AdminButton>
                 <AdminButton variant="secondary" onClick={() => handleDownloadQr(card)}>
                   <Download size={14} /> Download QR
                 </AdminButton>
@@ -953,6 +1019,7 @@ export default function ContactCardsPage() {
         open={showModal}
         mode={modalMode}
         editingCardId={editingCardId}
+        editingCardCode={cards.find((c) => c.id === editingCardId)?.code ?? ""}
         editingIsDraft={editingIsDraft}
         initialValues={cardForm}
         dataVersion={dataVersion}

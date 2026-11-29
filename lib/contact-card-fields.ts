@@ -10,6 +10,10 @@
 
 import { HEX_COLOR_RE } from "@/lib/schemas/common";
 import { normalizeAffiliations, normalizeWebsite } from "@/lib/affiliations";
+import { normalizeQrStyle } from "@/lib/qr-style";
+import { normalizeSectionTitles } from "@/lib/section-titles";
+
+const TITLE_FIELDS = ["titleRoles", "titlePhone", "titleEmail", "titleOffice"] as const;
 
 export const PHONE_TYPES = ["mobile", "whatsapp", "office", "home"] as const;
 export const EMAIL_TYPES = ["work", "personal", "home"] as const;
@@ -150,6 +154,14 @@ export function buildCardData(b: Record<string, unknown>) {
     affiliations: normalizeAffiliations(b.affiliationsRaw ?? b.affiliations),
     cardLogoUrl: cleanUrl(b.cardLogoUrl, 400),
     qrCenterIconUrl: cleanUrl(b.qrCenterIconUrl, 400),
+    // QR colours / icon shape + size: only a non-default, safe-to-scan style is stored.
+    qrStyle: normalizeQrStyle(b.qrStyleRaw ?? b.qrStyle),
+    // Renamed section headings: the editor sends four plain fields, API clients may send an object.
+    sectionTitles: normalizeSectionTitles(
+      TITLE_FIELDS.some((f) => f in b)
+        ? { roles: b.titleRoles, phone: b.titlePhone, email: b.titleEmail, office: b.titleOffice }
+        : b.sectionTitles
+    ),
     cardBrandColor: cleanHexColor(b.cardBrandColor),
     footerTextLine1: cleanString(b.footerTextLine1, 120),
     footerTextLine2: cleanString(b.footerTextLine2, 120),
