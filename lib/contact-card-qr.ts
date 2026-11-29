@@ -4,8 +4,9 @@ import path from "path";
 import { db } from "@/lib/db";
 import { getStoredImage } from "@/lib/stored-images";
 import { svgToPng } from "@/lib/svg-validate";
+import { buildInlineSvgLogo } from "@/lib/svg-embed";
 
-/** An SVG icon is turned into a PNG this many pixels wide before it goes into the QR code. */
+/** Fallback only: an SVG icon that can't be inlined as vector is drawn to a PNG this many pixels wide. */
 const QR_ICON_SVG_PX = 256;
 
 async function loadLogoFromPath(logoPath: string): Promise<{ buffer: Buffer; mime: string } | null> {
@@ -26,14 +27,9 @@ async function loadLogoFromPath(logoPath: string): Promise<{ buffer: Buffer; mim
     if (stored) {
       let buffer = stored.data;
       let mime = stored.contentType;
-      if (mime === "image/svg+xml") {
-        // Drawn into the QR as a sharp PNG (an SVG nested inside the QR's SVG is never embedded).
-        try {
-          return { buffer: await svgToPng(buffer, QR_ICON_SVG_PX), mime: "image/png" };
-        } catch {
-          return null; // unreadable SVG: use the next fallback logo
-        }
-      }
+      // An SVG is handed back as-is: generateContactCardQrSvg embeds it as real vector shapes
+      // (or, if that isn't possible, draws it to a PNG itself).
+      if (mime === "image/svg+xml") return { buffer, mime };
       if (buffer.length > 48 * 1024) {
         try {
           const sharp = (await import("sharp")).default;
@@ -79,16 +75,11 @@ async function loadLogoFromPath(logoPath: string): Promise<{ buffer: Buffer; mim
           : ext === ".webp"
           ? "image/webp"
           : "image/png";
-      const isSvgFile = mime === "image/svg+xml";
-      if (isSvgFile) {
-        buffer = await svgToPng(buffer, QR_ICON_SVG_PX);
-        mime = "image/png";
-      }
       // The icon is drawn at about a tenth of the QR size, so a small copy is
       // enough. Embedding the upload at its stored size (up to 1200 px, often
       // several hundred KB) would bloat every QR SVG — and the public card
-      // page renders one.
-      if (!isSvgFile && buffer.length > 48 * 1024) {
+      // page renders one. (An SVG stays vector: see generateContactCardQrSvg.)
+      if (mime !== "image/svg+xml" && buffer.length > 48 * 1024) {
         const sharp = (await import("sharp")).default;
         buffer = await sharp(buffer, { failOn: "error" })
           .resize(128, 128, { fit: "inside" })
@@ -197,9 +188,28 @@ export async function generateContactCardQrSvg(params: {
   let defsTag = "";
   let logoImageTag = "";
 
-  if (logoBuffer && logoMime !== "image/svg+xml") {
+  // An SVG icon goes into the QR as REAL vector shapes, so the downloaded file keeps a true SVG
+  // icon. If it can't be inlined safely, a PNG drawing of it is used instead.
+  let vectorLogo: string | null = null;
+  if (logoBuffer && logoMime === "image/svg+xml") {
+    vectorLogo = await buildInlineSvgLogo(logoBuffer.toString("utf8"), { x: logoX, y: logoY, size: logoDim });
+    if (!vectorLogo) {
+      try {
+        logoBuffer = await svgToPng(logoBuffer, QR_ICON_SVG_PX);
+        logoMime = "image/png";
+      } catch {
+        logoBuffer = null; // unreadable SVG: show the "V" badge
+      }
+    }
+  }
+
+  const clipDef = `<defs><clipPath id="qr-center-logo-clip"><circle cx="${cx}" cy="${cy}" r="${logoRadius}" /></clipPath></defs>`;
+  if (vectorLogo) {
+    defsTag = clipDef;
+    logoImageTag = `<g clip-path="url(#qr-center-logo-clip)">${vectorLogo}</g>`;
+  } else if (logoBuffer && logoMime !== "image/svg+xml") {
     const logoBase64 = logoBuffer.toString("base64");
-    defsTag = `<defs><clipPath id="qr-center-logo-clip"><circle cx="${cx}" cy="${cy}" r="${logoRadius}" /></clipPath></defs>`;
+    defsTag = clipDef;
     logoImageTag = `<image href="data:${logoMime};base64,${logoBase64}" x="${logoX}" y="${logoY}" width="${logoDim}" height="${logoDim}" preserveAspectRatio="xMidYMid slice" clip-path="url(#qr-center-logo-clip)" />`;
   } else {
     logoImageTag = `<circle cx="${cx}" cy="${cy}" r="${logoRadius}" fill="#7b3f6e" />
@@ -212,5 +222,7 @@ export async function generateContactCardQrSvg(params: {
     ${logoImageTag}
   </svg>`;
 
-  return qrSvg.replace(/<\/svg>\s*$/, overlaySvg);
+  // Function form on purpose: an inlined SVG logo may contain "$" characters, which a plain
+  // replacement string would treat as special patterns ($&, $', $$).
+  return qrSvg.replace(/<\/svg>\s*$/, () => overlaySvg);
 }
