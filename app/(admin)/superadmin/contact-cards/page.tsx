@@ -860,15 +860,15 @@ export default function ContactCardsPage() {
           ))}
         </div>
       ) : (
-        <div className="grid gap-5 md:grid-cols-2 2xl:grid-cols-3">
+        <div className="grid gap-5 grid-cols-1 md:grid-cols-2 2xl:grid-cols-3">
           {visibleCards.map((card) => (
             <div
               key={card.id}
-              className="flex flex-col rounded-2xl border border-[var(--admin-border-color,#E2E8F0)] bg-[var(--admin-card-bg,#FFF)]  hover:border-[var(--admin-primary,#003CBE)]/40 transition-colors"
+              className="flex flex-col min-w-0 rounded-2xl border border-[var(--admin-border-color,#E2E8F0)] bg-[var(--admin-card-bg,#FFF)]  hover:border-[var(--admin-primary,#003CBE)]/40 transition-colors"
             >
               {/* Who */}
-              <div className="flex items-center gap-4 p-5">
-                <div className="w-16 h-16 rounded-full overflow-hidden bg-[var(--admin-border-soft,#F1F5F9)] flex items-center justify-center flex-shrink-0">
+              <div className="flex items-center gap-3 sm:gap-4 p-4 sm:p-5 min-w-0">
+                <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full overflow-hidden bg-[var(--admin-border-soft,#F1F5F9)] flex items-center justify-center flex-shrink-0">
                   {card.avatar ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={card.avatar} alt={card.name} className="w-full h-full object-cover" />
@@ -888,8 +888,8 @@ export default function ContactCardsPage() {
               </div>
 
               {/* QR + share link */}
-              <div className="flex items-center gap-4 px-5 pb-5">
-                <div className="w-28 h-28 bg-white border border-[var(--admin-border-color,#E2E8F0)] rounded-xl p-1.5 flex items-center justify-center flex-shrink-0">
+              <div className="flex items-center gap-3 sm:gap-4 px-4 sm:px-5 pb-5 min-w-0">
+                <div className="w-20 h-20 sm:w-28 sm:h-28 bg-white border border-[var(--admin-border-color,#E2E8F0)] rounded-xl p-1.5 flex items-center justify-center flex-shrink-0">
                   {qrThumbs[card.id] ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={qrThumbs[card.id]} alt="QR code" className="w-full h-full" />
@@ -924,7 +924,7 @@ export default function ContactCardsPage() {
               </div>
 
               {/* Actions */}
-              <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-[var(--admin-border-color,#E2E8F0)] bg-[var(--admin-border-soft,#F1F5F9)]/50 rounded-b-2xl px-5 py-3.5">
+              <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-[var(--admin-border-color,#E2E8F0)] bg-[var(--admin-border-soft,#F1F5F9)]/50 rounded-b-2xl px-4 sm:px-5 py-3.5">
                 <AdminButton onClick={() => openEditModal(card)}>
                   <Pencil size={14} /> Edit
                 </AdminButton>
@@ -941,7 +941,7 @@ export default function ContactCardsPage() {
                     <LinkIcon size={14} /> Open card
                   </a>
                 </AdminTooltip>
-                <span className="ml-auto text-[12px] text-[var(--admin-muted-color,#64748B)]">
+                <span className="w-full sm:w-auto sm:ml-auto text-[12px] text-[var(--admin-muted-color,#64748B)]">
                   Created {new Date(card.createdAt).toLocaleDateString()}
                 </span>
               </div>

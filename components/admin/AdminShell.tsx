@@ -299,8 +299,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* ─── Page content ─── */}
-      <main className="lg:pl-[256px] pt-14 lg:pt-0 min-h-screen">
-        <div className="px-4 sm:px-8 py-6 sm:py-8 max-w-[1280px] mx-auto">{children}</div>
+      <main className="lg:pl-[256px] pt-14 lg:pt-0 min-h-screen min-w-0 overflow-x-hidden">
+        <div className="px-4 sm:px-8 py-6 sm:py-8 max-w-[1280px] mx-auto min-w-0">{children}</div>
       </main>
     </div>
   );
