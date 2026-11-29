@@ -35,8 +35,6 @@ export const contactCardSchema = z.object({
   socialLinksRaw: optionalText("Social links", 2000),
   cardLogoUrl: optionalUrlField,
   qrCenterIconUrl: optionalUrlField,
-  // QR colours / icon shape + size as JSON text, "" = default (see lib/qr-style.ts).
-  qrStyleRaw: optionalText("QR style", 600),
   // Renamed headings of the public card's sections ("" = keep the default heading).
   titleRoles: optionalText("Section title", SECTION_TITLE_MAX),
   titlePhone: optionalText("Section title", SECTION_TITLE_MAX),

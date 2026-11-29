@@ -2,23 +2,20 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import NextLink from "next/link";
-import { Controller, useWatch } from "react-hook-form";
-import { Plus, Trash2, Download, Loader2, QrCode, Link as LinkIcon, UserRound, Copy, Check, Pencil, Save, X, Globe, PenLine, FolderOpen, Search } from "lucide-react";
+import type { FieldErrors } from "react-hook-form";
+import { Plus, Trash2, Download, QrCode, Link as LinkIcon, UserRound, Copy, Check, Pencil, Save, X, Globe, PenLine, FolderOpen, Search } from "lucide-react";
 import {
-  AdminPageHeader, AdminButton, AdminLoading, AdminEmptyState, AdminToast, AdminModal, AdminInput, AdminTextarea, AdminLabel,
+  AdminPageHeader, AdminButton, AdminLoading, AdminEmptyState, AdminToast, AdminModal,
   AdminActionGroup, AdminIconAction, AdminIconLink, AdminTooltip, AdminViewModeToggle, useAdminViewMode,
 } from "@/components/admin/ui";
-import { UploadField } from "@/components/admin/UploadField";
-import { PhoneListEditor, EmailListEditor, SocialListEditor } from "@/components/admin/ContactListEditor";
-import { AffiliationEditor } from "@/components/admin/AffiliationEditor";
-import { QrStyleEditor } from "@/components/admin/QrStyleEditor";
-import { DEFAULT_SECTION_TITLES, SECTION_TITLE_MAX, sectionTitlesToFields } from "@/lib/section-titles";
+import { CardEditorTabs, firstTabWithError, tabForField, type CardTabId } from "@/components/admin/CardEditorTabs";
+import { QrEditorModal } from "@/components/admin/QrEditorModal";
+import { sectionTitlesToFields } from "@/lib/section-titles";
 import { affiliationsToRaw, describeAffiliation, parseAffiliations } from "@/lib/affiliations";
 import { useConfirm } from "@/components/admin/ConfirmDialog";
 import { useResettableForm } from "@/lib/hooks/use-resettable-form";
 import { confirmDiscardIfDirty } from "@/lib/hooks/use-unsaved-changes";
 import { applyServerErrors } from "@/lib/form-helpers";
-import { splitOfficeAddress, joinOfficeAddress } from "@/lib/office-address";
 import { contactCardSchema, type ContactCardFormValues } from "@/lib/schemas/admin-crud";
 
 type ContactCard = {
@@ -49,19 +46,6 @@ type ContactCard = {
   updatedAt: string;
 };
 
-/** One clean, spaced block of the editor form (heading + short hint + fields). */
-function FormSection({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
-  return (
-    <section className="rounded-xl border border-[var(--admin-border-color,#E2E8F0)] bg-[var(--admin-card-bg,#FFF)] p-3 sm:p-6 min-w-0">
-      <div className="mb-5">
-        <h3 className="text-[15px] font-semibold text-[var(--admin-text-color,#0F172A)]">{title}</h3>
-        {description && <p className="mt-1 text-[13px] text-[var(--admin-muted-color,#64748B)]">{description}</p>}
-      </div>
-      <div className="space-y-5">{children}</div>
-    </section>
-  );
-}
-
 const EMPTY_CARD_FORM: ContactCardFormValues = {
   name: "",
   role: "",
@@ -77,7 +61,6 @@ const EMPTY_CARD_FORM: ContactCardFormValues = {
   socialLinksRaw: "",
   cardLogoUrl: "",
   qrCenterIconUrl: "",
-  qrStyleRaw: "",
   titleRoles: "",
   titlePhone: "",
   titleEmail: "",
@@ -90,7 +73,7 @@ const EMPTY_CARD_FORM: ContactCardFormValues = {
 const CARD_FIELDS = [
   "name", "role", "organization", "organizationUrl", "affiliationsRaw", "bio", "avatar", "phonesRaw", "emailsRaw",
   "officeAddress", "websiteUrl", "socialLinksRaw", "cardLogoUrl",
-  "qrCenterIconUrl", "qrStyleRaw", "titleRoles", "titlePhone", "titleEmail", "titleOffice",
+  "qrCenterIconUrl", "titleRoles", "titlePhone", "titleEmail", "titleOffice",
   "cardBrandColor", "footerTextLine1", "footerTextLine2",
 ] as const;
 
@@ -114,7 +97,6 @@ function buildContactCardPayload(values: ContactCardFormValues, isDraft?: boolea
     socialLinksRaw: values.socialLinksRaw,
     cardLogoUrl: values.cardLogoUrl,
     qrCenterIconUrl: values.qrCenterIconUrl,
-    qrStyleRaw: values.qrStyleRaw,
     titleRoles: values.titleRoles,
     titlePhone: values.titlePhone,
     titleEmail: values.titleEmail,
@@ -130,7 +112,6 @@ function ContactCardFormModal({
   open,
   mode,
   editingCardId,
-  editingCardCode,
   editingIsDraft,
   initialValues,
   dataVersion,
@@ -144,8 +125,6 @@ function ContactCardFormModal({
   open: boolean;
   mode: "create" | "edit";
   editingCardId: string | null;
-  /** The saved card's short code (names the downloaded QR file). */
-  editingCardCode: string;
   editingIsDraft: boolean;
   initialValues: ContactCardFormValues;
   dataVersion: number;
@@ -162,7 +141,6 @@ function ContactCardFormModal({
       key={mode === "edit" ? `edit:${editingCardId}:${dataVersion}` : "create"}
       mode={mode}
       editingCardId={editingCardId}
-      editingCardCode={editingCardCode}
       editingIsDraft={editingIsDraft}
       initialValues={initialValues}
       dataVersion={dataVersion}
@@ -179,7 +157,6 @@ function ContactCardFormModal({
 function ContactCardFormModalInner({
   mode,
   editingCardId,
-  editingCardCode,
   editingIsDraft,
   initialValues,
   dataVersion,
@@ -191,7 +168,6 @@ function ContactCardFormModalInner({
 }: {
   mode: "create" | "edit";
   editingCardId: string | null;
-  editingCardCode: string;
   /** Whether the card being edited is currently a draft (false in create mode). */
   editingIsDraft: boolean;
   initialValues: ContactCardFormValues;
@@ -204,6 +180,7 @@ function ContactCardFormModalInner({
   onError: (msg: string) => void;
 }) {
   const [saving, setSaving] = useState(false);
+  const [activeTab, setActiveTab] = useState<CardTabId>("profile");
   const { confirm, ConfirmDialog } = useConfirm();
 
   const {
@@ -218,10 +195,6 @@ function ContactCardFormModalInner({
     defaultValues: initialValues,
     resetKey: `${mode}:${editingCardId ?? "new"}:${dataVersion}`,
   });
-
-  // What the QR preview needs from the form (so it follows unsaved edits).
-  const watchedName = useWatch({ control, name: "name" }) ?? "";
-  const watchedIcon = useWatch({ control, name: "qrCenterIconUrl" }) ?? "";
 
   const handleBeforeClose = () => (saving ? false : confirmDiscardIfDirty(isDirty, confirm, "contact card"));
   const requestClose = async () => {
@@ -248,7 +221,10 @@ function ContactCardFormModalInner({
       );
       const data = await res.json();
       if (!res.ok || !data.ok) {
-        const { summary } = applyServerErrors(data, setError, CARD_FIELDS, "Failed to save the contact card.");
+        const { firstField, summary } = applyServerErrors(data, setError, CARD_FIELDS, "Failed to save the contact card.");
+        // Show the tab the problem is on.
+        const problemTab = firstField ? tabForField(firstField) : null;
+        if (problemTab) setActiveTab(problemTab);
         onError(summary);
         setSaving(false);
         return;
@@ -277,6 +253,13 @@ function ContactCardFormModalInner({
     await saveCard(values, mode === "edit" && editingIsDraft ? false : undefined);
   };
 
+  // The form did not validate: open the first tab (left to right) that has a problem.
+  const onInvalid = (invalid: FieldErrors<ContactCardFormValues>) => {
+    const problemTab = firstTabWithError(invalid);
+    if (problemTab) setActiveTab(problemTab);
+    onError("Please check the fields marked in red.");
+  };
+
   // "Save draft" skips validation on purpose — a draft is a work-in-progress
   // save where every field (including the name) may still be empty.
   const saveDraft = () => {
@@ -292,8 +275,8 @@ function ContactCardFormModalInner({
       onBeforeClose={handleBeforeClose}
       isDirty={isDirty}
       title={mode === "create" ? "New Contact Card" : "Edit Contact Card"}
-      size="xl"
-      bodyClassName="p-4 sm:p-6 space-y-4 overflow-y-auto bg-[var(--admin-bg,#F8FAFC)]"
+      size="lg"
+      bodyClassName="p-0 flex flex-col overflow-hidden"
       footer={
         <>
           <AdminButton variant="secondary" onClick={() => void requestClose()} disabled={saving}>Cancel</AdminButton>
@@ -315,203 +298,31 @@ function ContactCardFormModalInner({
         </>
       }
     >
-      <form id="contact-card-modal-form" noValidate onSubmit={handleSubmit(onValid)} className="space-y-5">
-        {mode === "create" && prefilledFromDefault && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-lg bg-[var(--admin-primary-light,#003CBE12)] border border-[var(--admin-border-color,#E2E8F0)]">
-            <p className="text-[13px] text-[var(--admin-text-secondary,#334155)] m-0">
-              Prefilled from your saved default — just type the team member&apos;s name and adjust anything else.
-            </p>
-            <AdminButton variant="ghost" onClick={onRemoveDefault} className="flex-shrink-0 !px-2.5 !py-1.5 text-[12px]">
-              <X size={13} /> Remove default
-            </AdminButton>
-          </div>
-        )}
-        <FormSection title="Team Member" description="Who this card is for.">
-          <div className="space-y-4">
-            <div className="grid md:grid-cols-2 gap-4">
-              <AdminInput label="Team member name *" error={errors.name?.message} placeholder="e.g. Brijesh Menon" autoFocus {...register("name")} />
-              <AdminInput label="Role / job title" error={errors.role?.message} placeholder="e.g. Creative Director" {...register("role")} />
-            </div>
-            <p className="text-[12px] text-[var(--admin-muted-color,#64748B)] -mt-3">Free text — the name becomes the card headline, the short link and the saved contact file name.</p>
-            <Controller
-              name="avatar"
-              control={control}
-              render={({ field }) => (
-                <UploadField label="Team photo (avatar)" value={field.value} onChange={field.onChange} error={errors.avatar?.message} />
-              )}
- />
-            <p className="text-[12px] text-[var(--admin-muted-color,#64748B)] -mt-3">Shown as the round photo on the public card and embedded in the saved contact (.vcf).</p>
-          </div>
-        </FormSection>
-
-        <FormSection title="Organization &amp; Bio" description="The company name, its website and a short introduction.">
-          <div className="space-y-4">
-            <div className="grid md:grid-cols-2 gap-4">
-              <AdminInput label="Organization (shown under role on the card)" error={errors.organization?.message} placeholder="V-Chitra Pvt. Ltd." {...register("organization")} />
-              <AdminInput label="Organization website (optional)" error={errors.organizationUrl?.message} placeholder="https://v-chitra.com" {...register("organizationUrl")} />
-            </div>
-            <p className="text-[12px] text-[var(--admin-muted-color,#64748B)] -mt-3">With a website, the organization name on the card becomes a link to it.</p>
-            <AdminTextarea label="Bio (full description)" error={errors.bio?.message} placeholder="Short bio paragraph shown on the contact card..." rows={4} {...register("bio")} />
-          </div>
-        </FormSection>
-
-        <FormSection title="More Roles &amp; Organizations" description="Another role at another organization? Add it here, each with its own website.">
-          <AdminInput label={`Heading on the card (default: ${DEFAULT_SECTION_TITLES.roles})`} error={errors.titleRoles?.message} placeholder={DEFAULT_SECTION_TITLES.roles} maxLength={SECTION_TITLE_MAX} {...register("titleRoles")} />
-          <Controller
-            name="affiliationsRaw"
-            control={control}
-            render={({ field }) => (
-              <AffiliationEditor value={field.value ?? ""} onChange={field.onChange} error={errors.affiliationsRaw?.message} />
-            )}
-          />
-        </FormSection>
-
-        <FormSection title="Phone Numbers" description="Choose the type, then type the number.">
-          <AdminInput label={`Heading on the card (default: ${DEFAULT_SECTION_TITLES.phone})`} error={errors.titlePhone?.message} placeholder={DEFAULT_SECTION_TITLES.phone} maxLength={SECTION_TITLE_MAX} {...register("titlePhone")} />
-          <Controller
-            name="phonesRaw"
-            control={control}
-            render={({ field }) => (
-              <PhoneListEditor value={field.value ?? ""} onChange={field.onChange} error={errors.phonesRaw?.message} />
-            )}
-          />
-        </FormSection>
-
-        <FormSection title="Email Addresses" description="Choose the type, then type the email address.">
-          <AdminInput label={`Heading on the card (default: ${DEFAULT_SECTION_TITLES.email})`} error={errors.titleEmail?.message} placeholder={DEFAULT_SECTION_TITLES.email} maxLength={SECTION_TITLE_MAX} {...register("titleEmail")} />
-          <Controller
-            name="emailsRaw"
-            control={control}
-            render={({ field }) => (
-              <EmailListEditor value={field.value ?? ""} onChange={field.onChange} error={errors.emailsRaw?.message} />
-            )}
-          />
-        </FormSection>
-
-        <FormSection title="Office &amp; Web" description="Address, website and social media links.">
-          <div className="space-y-4">
-            <AdminInput label={`Heading on the card (default: ${DEFAULT_SECTION_TITLES.office})`} error={errors.titleOffice?.message} placeholder={DEFAULT_SECTION_TITLES.office} maxLength={SECTION_TITLE_MAX} {...register("titleOffice")} />
-            <Controller
-              name="officeAddress"
-              control={control}
-              render={({ field }) => {
-                const { address, mapsUrl } = splitOfficeAddress(field.value);
-                return (
-                  <div className="space-y-4">
-                    <AdminTextarea
-                      label="Office Address (multi-line)"
-                      error={errors.officeAddress?.message}
-                      placeholder={"Jhamsikhel, Lalitpur\nKathmandu, Nepal"}
-                      rows={2}
-                      value={address}
-                      onChange={(e) => field.onChange(joinOfficeAddress(e.target.value, mapsUrl))}
-                      onBlur={field.onBlur}
-                    />
-                    <div>
-                      <AdminInput
-                        label="Google Maps link (optional)"
-                        placeholder="https://maps.app.goo.gl/..."
-                        value={mapsUrl}
-                        onChange={(e) => field.onChange(joinOfficeAddress(address, e.target.value))}
-                        onBlur={field.onBlur}
-                      />
-                      <p className="mt-1.5 text-[12px] text-[var(--admin-muted-color,#64748B)]">
-                        Paste the link from Google Maps (Share → Copy link). The &quot;Get Directions&quot; button opens it. Leave empty to search by the address above.
-                      </p>
-                    </div>
-                  </div>
-                );
-              }}
-            />
-            <AdminInput label="Personal Website URL" error={errors.websiteUrl?.message} placeholder="https://v-chitra.com" {...register("websiteUrl")} />
-            <div>
-              <AdminLabel>Social Links</AdminLabel>
-              <Controller
-                name="socialLinksRaw"
-                control={control}
-                render={({ field }) => (
-                  <SocialListEditor value={field.value ?? ""} onChange={field.onChange} error={errors.socialLinksRaw?.message} />
-                )}
-              />
-            </div>
-          </div>
-        </FormSection>
-
-        <FormSection title="Branding &amp; Card Customization" description="Logo, QR icon, colour and footer text.">
-          <div className="space-y-4">
-            <Controller
-              name="cardLogoUrl"
-              control={control}
-              render={({ field }) => (
-                <UploadField label="Logo" value={field.value} onChange={field.onChange} error={errors.cardLogoUrl?.message} />
-              )}
-            />
-            <p className="text-[12px] text-[var(--admin-muted-color,#64748B)] -mt-3">Shown in the top-left of the contact card. Leave empty to use the global agency logo.</p>
-            <Controller
-              name="qrCenterIconUrl"
-              control={control}
-              render={({ field }) => (
-                <UploadField label="QR Center Icon (PNG or SVG)" value={field.value} onChange={field.onChange} error={errors.qrCenterIconUrl?.message} />
-              )}
-            />
-            <p className="text-[12px] text-[var(--admin-muted-color,#64748B)] -mt-3">Embedded in the center of the QR code SVG. Leave empty to use the global agency logo.</p>
-            <div>
-              <Controller
-                name="cardBrandColor"
-                control={control}
-                render={({ field }) => (
-                  <div className="flex items-center gap-3">
-                    <input type="color" value={field.value || "#c08ab4"} onChange={(e) => field.onChange(e.target.value)} className="w-12 h-12 rounded-lg border border-[var(--admin-border-color,#E2E8F0)] cursor-pointer flex-shrink-0" />
-                    <div className="flex-1">
-                      <AdminLabel>Brand Color</AdminLabel>
-                      <input
-                        type="text"
-                        value={field.value}
-                        onChange={(e) => field.onChange(e.target.value)}
-                        onBlur={field.onBlur}
-                        aria-invalid={errors.cardBrandColor ? true : undefined}
-                        placeholder="#c08ab4 (default)"
-                        className={`w-full px-3 py-2 text-[15px] rounded-lg border bg-white font-mono ${
-                          errors.cardBrandColor ? "border-[var(--admin-danger,#EF4444)]" : "border-[var(--admin-border-color,#E2E8F0)]"
-                        }`}
-                      />
-                    </div>
-                  </div>
-                )}
-              />
-              {errors.cardBrandColor && (
-                <p role="alert" className="mt-1.5 text-[12px] font-medium text-[var(--admin-danger,#EF4444)]">
-                  {errors.cardBrandColor.message}
+      <form
+        id="contact-card-modal-form"
+        noValidate
+        onSubmit={handleSubmit(onValid, onInvalid)}
+        className="flex min-h-0 flex-1 flex-col"
+      >
+        <CardEditorTabs
+          register={register}
+          control={control}
+          errors={errors}
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
+          banner={
+            mode === "create" && prefilledFromDefault ? (
+              <div className="mb-5 flex flex-col justify-between gap-3 rounded-lg border border-[var(--admin-border-color,#E2E8F0)] bg-[var(--admin-primary-light,#003CBE12)] p-3 sm:flex-row sm:items-center">
+                <p className="m-0 text-[13px] text-[var(--admin-text-secondary,#334155)]">
+                  Prefilled from your saved default — just type the team member&apos;s name and adjust anything else.
                 </p>
-              )}
-            </div>
-            <p className="text-[12px] text-[var(--admin-muted-color,#64748B)] -mt-3">Used for buttons, icons, role text, and section labels on the card. Default is #c08ab4.</p>
-            <div className="grid md:grid-cols-2 gap-4">
-              <AdminInput label="Footer Text Line 1" error={errors.footerTextLine1?.message} placeholder="V-Chitra (defaults to site name)" {...register("footerTextLine1")} />
-              <AdminInput label="Footer Text Line 2" error={errors.footerTextLine2?.message} placeholder="Powered by V-Chitra" {...register("footerTextLine2")} />
-            </div>
-          </div>
-        </FormSection>
-
-        {/* QR code: colors, center icon shape + size, live image preview, PNG/SVG download. */}
-        <div id="qr-code-section">
-          <FormSection title="QR Code" description="Change the colors and the center icon of this card's QR code. The picture updates as you edit.">
-            <Controller
-              name="qrStyleRaw"
-              control={control}
-              render={({ field }) => (
-                <QrStyleEditor
-                  value={field.value ?? ""}
-                  onChange={field.onChange}
-                  cardId={mode === "edit" ? editingCardId : null}
-                  cardCode={editingCardCode}
-                  cardName={watchedName}
-                  iconUrl={watchedIcon}
-                />
-              )}
-            />
-          </FormSection>
-        </div>
+                <AdminButton variant="ghost" onClick={onRemoveDefault} className="flex-shrink-0 !px-2.5 !py-1.5 text-[12px]">
+                  <X size={13} /> Remove default
+                </AdminButton>
+              </div>
+            ) : null
+          }
+        />
       </form>
     </AdminModal>
     {ConfirmDialog}
@@ -538,8 +349,8 @@ export default function ContactCardsPage() {
   const { confirm, ConfirmDialog } = useConfirm();
 
   const [qrThumbs, setQrThumbs] = useState<Record<string, string>>({});
-  // The card whose QR code is shown large in the preview window (click a QR picture to open it).
-  const [qrPreviewCard, setQrPreviewCard] = useState<ContactCard | null>(null);
+  // The card whose QR code is open in the QR window (click a QR picture to open it).
+  const [qrEditCard, setQrEditCard] = useState<ContactCard | null>(null);
 
   // The saved "default card template" (loaded once) — prefills the
   // "New Contact Card" editor so repeated cards start from the studio's
@@ -607,8 +418,7 @@ export default function ContactCardsPage() {
     setShowModal(true);
   };
 
-  // `focus: "qr"` ("Edit QR" button) opens the editor already scrolled to the QR Code section.
-  const openEditModal = (card: ContactCard, focus?: "qr") => {
+  const openEditModal = (card: ContactCard) => {
     const titleFields = sectionTitlesToFields(card.sectionTitles);
     setModalMode("edit");
     setEditingCardId(card.id);
@@ -646,7 +456,6 @@ export default function ContactCardsPage() {
       socialLinksRaw,
       cardLogoUrl: card.cardLogoUrl || "",
       qrCenterIconUrl: card.qrCenterIconUrl || "",
-      qrStyleRaw: card.qrStyle || "",
       titleRoles: titleFields.roles,
       titlePhone: titleFields.phone,
       titleEmail: titleFields.email,
@@ -658,10 +467,6 @@ export default function ContactCardsPage() {
     setPrefilledFromDefault(false);
     setDataVersion((v) => v + 1);
     setShowModal(true);
-    if (focus === "qr") {
-      // The editor opens in the next render; wait a moment, then bring the QR section into view.
-      window.setTimeout(() => document.getElementById("qr-code-section")?.scrollIntoView({ block: "start", behavior: "smooth" }), 450);
-    }
   };
 
   const closeModal = () => setShowModal(false);
@@ -880,9 +685,9 @@ export default function ContactCardsPage() {
 
               <button
                 type="button"
-                onClick={() => setQrPreviewCard(card)}
-                title="Click to see the QR code larger"
-                aria-label={`Preview the QR code of ${card.name}`}
+                onClick={() => setQrEditCard(card)}
+                title="Click to see and edit the QR code"
+                aria-label={`Open the QR code of ${card.name}`}
                 className="w-14 h-14 rounded-lg border border-[var(--admin-border-color,#E2E8F0)] bg-white p-1 flex items-center justify-center flex-shrink-0 cursor-zoom-in hover:border-[var(--admin-primary,#003CBE)] hover:shadow-md transition"
               >
                 {qrThumbs[card.id] ? (
@@ -912,9 +717,6 @@ export default function ContactCardsPage() {
                   <Pencil size={14} /> Edit
                 </AdminButton>
                 <AdminActionGroup>
-                  <AdminIconAction tooltip="Edit QR code" onClick={() => openEditModal(card, "qr")}>
-                    <QrCode />
-                  </AdminIconAction>
                   <AdminIconAction tooltip="Download QR code" onClick={() => handleDownloadQr(card)}>
                     <Download />
                   </AdminIconAction>
@@ -961,9 +763,9 @@ export default function ContactCardsPage() {
               <div className="flex items-center gap-3 sm:gap-4 px-4 sm:px-5 pb-5 min-w-0">
                 <button
                   type="button"
-                  onClick={() => setQrPreviewCard(card)}
-                  title="Click to see the QR code larger"
-                  aria-label={`Preview the QR code of ${card.name}`}
+                  onClick={() => setQrEditCard(card)}
+                  title="Click to see and edit the QR code"
+                  aria-label={`Open the QR code of ${card.name}`}
                   className="w-20 h-20 sm:w-28 sm:h-28 bg-white border border-[var(--admin-border-color,#E2E8F0)] rounded-xl p-1.5 flex items-center justify-center flex-shrink-0 cursor-zoom-in hover:border-[var(--admin-primary,#003CBE)] hover:shadow-md transition"
                 >
                   {qrThumbs[card.id] ? (
@@ -1004,7 +806,7 @@ export default function ContactCardsPage() {
                 <AdminButton onClick={() => openEditModal(card)}>
                   <Pencil size={14} /> Edit
                 </AdminButton>
-                <AdminButton variant="secondary" onClick={() => openEditModal(card, "qr")}>
+                <AdminButton variant="secondary" onClick={() => setQrEditCard(card)}>
                   <QrCode size={14} /> Edit QR
                 </AdminButton>
                 <AdminButton variant="secondary" onClick={() => handleDownloadQr(card)}>
@@ -1033,7 +835,6 @@ export default function ContactCardsPage() {
         open={showModal}
         mode={modalMode}
         editingCardId={editingCardId}
-        editingCardCode={cards.find((c) => c.id === editingCardId)?.code ?? ""}
         editingIsDraft={editingIsDraft}
         initialValues={cardForm}
         dataVersion={dataVersion}
@@ -1049,80 +850,21 @@ export default function ContactCardsPage() {
         onError={(msg) => setToast({ msg, type: "error" })}
       />
 
-      {/* Large QR preview: opens when a QR picture in the list is clicked. */}
-      <AdminModal
-        open={!!qrPreviewCard}
-        onClose={() => setQrPreviewCard(null)}
-        title={qrPreviewCard ? `QR code — ${qrPreviewCard.name || "Contact card"}` : "QR code"}
-        size="sm"
-        bodyClassName="p-4 sm:p-6 space-y-4 overflow-y-auto"
-        footer={
-          qrPreviewCard ? (
-            <>
-              <AdminButton variant="secondary" onClick={() => setQrPreviewCard(null)}>Close</AdminButton>
-              <AdminButton
-                variant="outline"
-                onClick={() => {
-                  const c = qrPreviewCard;
-                  setQrPreviewCard(null);
-                  openEditModal(c, "qr");
-                }}
-              >
-                <Pencil size={14} /> Edit QR
-              </AdminButton>
-              <AdminButton variant="outline" onClick={() => handleDownloadQr(qrPreviewCard, "svg")}>
-                <Download size={14} /> SVG
-              </AdminButton>
-              <AdminButton onClick={() => handleDownloadQr(qrPreviewCard, "png")}>
-                <Download size={14} /> Download PNG
-              </AdminButton>
-            </>
-          ) : undefined
-        }
-      >
-        {qrPreviewCard && (
-          <>
-            <QrPreviewImage key={qrPreviewCard.id} cardId={qrPreviewCard.id} name={qrPreviewCard.name} />
-            <code className="block break-all rounded-lg border border-[var(--admin-border-color,#E2E8F0)] bg-[var(--admin-bg-soft,#F8FAFC)] px-3 py-2 text-center text-[12px] text-[var(--admin-text-secondary,#334155)]">
-              {getShortUrl(qrPreviewCard)}
-            </code>
-            <p className="text-center text-[12px] text-[var(--admin-muted-color,#64748B)]">
-              Want other colors or a different center icon? Use <strong>Edit QR</strong>.
-            </p>
-          </>
-        )}
-      </AdminModal>
+      {/* QR window: opens when a QR picture (or the Edit QR button) is clicked — colors, center icon,
+          live image preview, PNG/SVG download. Separate from the card editor. */}
+      <QrEditorModal
+        card={qrEditCard}
+        onClose={() => setQrEditCard(null)}
+        onSaved={(msg) => {
+          setToast({ msg, type: "success" });
+          setQrEditCard(null);
+          load();
+        }}
+        onError={(msg) => setToast({ msg, type: "error" })}
+      />
 
       {ConfirmDialog}
       {toast && <AdminToast message={toast.msg} type={toast.type} onClose={() => setToast(null)} />}
     </>
-  );
-}
-
-/** The QR code as a large picture (drawn by the server in the card's saved style). */
-function QrPreviewImage({ cardId, name }: { cardId: string; name: string }) {
-  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
-  return (
-    <div className="relative mx-auto aspect-square w-full max-w-[340px] rounded-2xl border border-[var(--admin-border-color,#E2E8F0)] bg-white p-3">
-      {state === "loading" && (
-        <span className="absolute inset-0 flex items-center justify-center" aria-label="Drawing the QR code">
-          <Loader2 size={28} className="animate-spin text-[var(--admin-primary,#003CBE)]" />
-        </span>
-      )}
-      {state === "error" ? (
-        <p role="alert" className="flex h-full items-center justify-center text-center text-[13px] font-medium text-[var(--admin-danger,#EF4444)]">
-          Could not draw the QR code. Please close this window and try again.
-        </p>
-      ) : (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={`/api/admin/contact-cards/${cardId}/qr?format=png&size=720`}
-          alt={`QR code of ${name}`}
-          onLoad={() => setState("ready")}
-          onError={() => setState("error")}
-          className={`h-full w-full object-contain transition-opacity ${state === "ready" ? "opacity-100" : "opacity-0"}`}
-        />
-      )}
-    </div>
   );
 }

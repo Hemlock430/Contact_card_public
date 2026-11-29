@@ -124,7 +124,7 @@ export function AffiliationEditor({
                   type="text"
                   value={r.organization}
                   onChange={(e) => update(r.id, { organization: e.target.value })}
-                  placeholder="e.g. Pashupati Paints"
+                  placeholder="e.g. V-Chitra"
                   maxLength={AFFILIATION_ORG_MAX}
                   className={FIELD}
                 />
@@ -136,7 +136,7 @@ export function AffiliationEditor({
                   inputMode="url"
                   value={r.website}
                   onChange={(e) => update(r.id, { website: e.target.value })}
-                  placeholder="https://pashupatipaints.com"
+                  placeholder="https://v-chitra.com"
                   aria-invalid={websiteBad || undefined}
                   className={`${FIELD} ${websiteBad ? "!border-[var(--admin-danger,#EF4444)]" : ""}`}
                 />
@@ -167,10 +167,11 @@ export function AffiliationEditor({
       ) : (
         <p className="text-[12px] text-[var(--admin-muted-color,#64748B)]">You can add up to {MAX_AFFILIATIONS} entries.</p>
       )}
-      <p className="text-[12px] text-[var(--admin-muted-color,#64748B)]">
-        Shown on the card under &quot;More roles &amp; organizations&quot;, and tapping an entry opens its website. The main role and
-        organization above stay as they are. Entries left empty are ignored.
-      </p>
+      {rows.length > 0 && (
+        <p className="text-[12px] text-[var(--admin-muted-color,#64748B)]">
+          Tapping an entry on the card opens its website. Empty entries are ignored.
+        </p>
+      )}
       {error && (
         <p role="alert" className="text-[12px] font-medium text-[var(--admin-danger,#EF4444)]">
           {error}

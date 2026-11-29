@@ -104,12 +104,14 @@ function ListEditor({
   return (
     <div role="group" aria-label={ariaLabel} className="space-y-2.5">
       {rows.map((r) => (
-        <div key={r.id} className="flex flex-col sm:flex-row gap-2 sm:items-center">
+        // Phone: type + label side by side, then the number with its remove button (two short lines
+        // instead of four stacked boxes); one single row from the "sm" width up.
+        <div key={r.id} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
           <select
             aria-label={`${ariaLabel} type`}
             value={r.kind}
             onChange={(e) => update(r.id, { kind: e.target.value })}
-            className={`${FIELD} sm:w-[170px] shrink-0`}
+            className={`${FIELD} min-w-0 grow basis-[calc(50%-0.25rem)] sm:w-[170px] sm:grow-0 sm:basis-auto sm:shrink-0`}
           >
             {cfg.kinds.map((k) => (
               <option key={k.value} value={k.value}>
@@ -125,7 +127,7 @@ function ListEditor({
               onChange={(e) => update(r.id, { label: e.target.value })}
               placeholder={cfg.labelPlaceholder(r.kind)}
               maxLength={60}
-              className={`${FIELD} sm:w-[150px] shrink-0`}
+              className={`${FIELD} min-w-0 grow basis-[calc(50%-0.25rem)] sm:w-[150px] sm:grow-0 sm:basis-auto sm:shrink-0`}
             />
           )}
           <input
@@ -134,14 +136,14 @@ function ListEditor({
             value={r.value}
             onChange={(e) => update(r.id, { value: e.target.value })}
             placeholder={cfg.valuePlaceholder(r.kind)}
-            className={`${FIELD} flex-1 min-w-0`}
+            className={`${FIELD} min-w-0 grow basis-[calc(100%-3.25rem)] sm:basis-auto sm:flex-1`}
           />
           <button
             type="button"
             onClick={() => remove(r.id)}
             aria-label="Remove this entry"
             title="Remove"
-            className="shrink-0 self-end sm:self-auto p-2.5 rounded-lg text-[var(--admin-muted-color,#64748B)] hover:text-[var(--admin-danger,#EF4444)] hover:bg-red-50 transition-colors"
+            className="shrink-0 p-2.5 rounded-lg text-[var(--admin-muted-color,#64748B)] hover:text-[var(--admin-danger,#EF4444)] hover:bg-red-50 transition-colors"
           >
             <Trash2 size={16} />
           </button>
@@ -154,7 +156,7 @@ function ListEditor({
       >
         <Plus size={14} /> {cfg.addText}
       </button>
-      <p className="text-[12px] text-[var(--admin-muted-color,#64748B)]">{cfg.emptyHint}</p>
+      {cfg.emptyHint && <p className="text-[12px] text-[var(--admin-muted-color,#64748B)]">{cfg.emptyHint}</p>}
       {error && (
         <p role="alert" className="text-[12px] font-medium text-[var(--admin-danger,#EF4444)]">
           {error}
@@ -201,7 +203,7 @@ const PHONE_CFG: Config = {
     return { kind, label: shown, value: number };
   },
   addText: "Add another phone number",
-  emptyHint: "Pick the type, then type the number. Rows left empty are ignored.",
+  emptyHint: "",
 };
 
 // ── Emails ──────────────────────────────────────────────────────────────────
@@ -234,7 +236,7 @@ const EMAIL_CFG: Config = {
     return { kind, label: shown, value: address };
   },
   addText: "Add another email",
-  emptyHint: "Pick the type, then type the email address. Rows left empty are ignored.",
+  emptyHint: "",
 };
 
 // ── Social links ────────────────────────────────────────────────────────────
@@ -298,7 +300,7 @@ const SOCIAL_CFG: Config = {
     return { kind: "__other", label: /^https?$/i.test(label) ? "" : label, value: url };
   },
   addText: "Add another social link",
-  emptyHint: "Pick the platform, then paste the full link (starting with https://).",
+  emptyHint: "Paste the full link, starting with https://",
 };
 
 // ── Public components ───────────────────────────────────────────────────────

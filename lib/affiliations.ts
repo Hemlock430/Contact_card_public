@@ -19,7 +19,7 @@ export const WEBSITE_MAX = 400;
 
 /**
  * A usable http(s) website link, or null. A bare domain such as
- * "pashupatipaints.com" or "www.site.com/shop" gets "https://" added, so nobody
+ * "v-chitra.com" or "www.site.com/shop" gets "https://" added, so nobody
  * has to remember to type it. Anything else (mailto:, javascript:, a site path,
  * plain words) is rejected.
  */

@@ -2,11 +2,12 @@
 
 /**
  * QR code editor for a contact card: dot color, background color, centre icon
- * shape and size, with a LIVE picture of the result.
+ * shape and size, with a LIVE picture of the result (used inside the QR window,
+ * components/admin/QrEditorModal.tsx).
  *
  * The preview is the real QR drawn by the server (POST /api/admin/contact-cards/
- * qr-preview) from the values currently in the form — nothing is saved until the
- * card is saved — so what you see is exactly what the download contains.
+ * qr-preview) from the values currently on screen — nothing is saved until
+ * "Save QR" is pressed — so what you see is exactly what the download contains.
  *
  * The form value is plain text: "" for the default look, otherwise the style as
  * JSON (see lib/qr-style.ts). A color pair that scanners could not read (light dots,
@@ -248,9 +249,9 @@ export function QrStyleEditor({
   );
 
   return (
-    <div className="grid gap-5 md:grid-cols-[230px_1fr]">
+    <div className="grid gap-5 md:grid-cols-[260px_1fr]">
       <div className="flex flex-col items-center gap-2">
-        <div className="relative flex h-[230px] w-[230px] max-w-full items-center justify-center rounded-xl border border-[var(--admin-border-color,#E2E8F0)] bg-white p-2">
+        <div className="relative flex aspect-square w-[260px] max-w-full items-center justify-center rounded-xl border border-[var(--admin-border-color,#E2E8F0)] bg-white p-2">
           {previewUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={previewUrl} alt="QR code preview" className="h-full w-full object-contain" />
@@ -298,8 +299,8 @@ export function QrStyleEditor({
           onChange={(size) => commit({ ...style, size })}
         />
         <p className="text-[12px] text-[var(--admin-muted-color,#64748B)]">
-          The icon picture itself is chosen above, in Branding → QR Center Icon. A larger icon covers more of the code, so the QR
-          is drawn with extra error correction to keep it scannable. Keep dark dots on a light background for the best scanning.
+          A larger icon covers more of the code, so the QR is drawn with extra error correction to keep it scannable. Keep dark
+          dots on a light background for the best scanning. The downloads use what you see here, even before you save.
         </p>
 
         <div className="flex flex-wrap items-center gap-2 border-t border-[var(--admin-border-color,#E2E8F0)] pt-4">

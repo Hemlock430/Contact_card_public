@@ -27,7 +27,7 @@ function cleanString(v: unknown, max: number): string | null {
 }
 
 /** http(s) URL or a site-internal path — the same rule the editor form applies. */
-function cleanUrl(v: unknown, max: number): string | null {
+export function cleanUrl(v: unknown, max: number): string | null {
   const s = cleanString(v, max);
   if (!s) return null;
   // "//host/…" is an external URL without a scheme — require an explicit one.
@@ -154,8 +154,10 @@ export function buildCardData(b: Record<string, unknown>) {
     affiliations: normalizeAffiliations(b.affiliationsRaw ?? b.affiliations),
     cardLogoUrl: cleanUrl(b.cardLogoUrl, 400),
     qrCenterIconUrl: cleanUrl(b.qrCenterIconUrl, 400),
-    // QR colours / icon shape + size: only a non-default, safe-to-scan style is stored.
-    qrStyle: normalizeQrStyle(b.qrStyleRaw ?? b.qrStyle),
+    // QR colours / icon shape + size: only a non-default, safe-to-scan style is stored. It is edited in
+    // the separate QR window (PUT /api/admin/contact-cards/[id]/qr-style), so a card save that does not
+    // mention it must leave the saved QR style alone — the key is only written when it is sent.
+    ...("qrStyleRaw" in b || "qrStyle" in b ? { qrStyle: normalizeQrStyle(b.qrStyleRaw ?? b.qrStyle) } : {}),
     // Renamed section headings: the editor sends four plain fields, API clients may send an object.
     sectionTitles: normalizeSectionTitles(
       TITLE_FIELDS.some((f) => f in b)

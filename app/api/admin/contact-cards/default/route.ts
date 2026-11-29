@@ -31,7 +31,6 @@ const TEMPLATE_KEYS = [
   "socialLinksRaw",
   "cardLogoUrl",
   "qrCenterIconUrl",
-  "qrStyleRaw",
   "titleRoles",
   "titlePhone",
   "titleEmail",
