@@ -5,6 +5,7 @@ import type { ContactCard } from "@prisma/client";
 import { getStoredImage } from "@/lib/stored-images";
 import { svgToPng } from "@/lib/svg-validate";
 import { splitOfficeAddress } from "@/lib/office-address";
+import { describeAffiliation, parseAffiliations } from "@/lib/affiliations";
 
 /**
  * Server-side vCard 3.0 builder for the public contact card.
@@ -198,6 +199,12 @@ export async function buildVCard(card: ContactCard): Promise<string> {
   }
 
   if (card.websiteUrl) lines.push(`URL:${esc(card.websiteUrl)}`);
+  // Websites of the organizations (main one + the extra roles), once each.
+  const moreRoles = parseAffiliations(card.affiliations);
+  const orgSites = [card.organizationUrl, ...moreRoles.map((a) => a.website)].filter(
+    (u, i, all): u is string => !!u && u !== card.websiteUrl && all.indexOf(u) === i
+  );
+  for (const site of orgSites) lines.push(`URL;TYPE=WORK:${esc(site)}`);
   for (const s of socials) {
     if (s.href) {
       // The label is free text, but a vCard TYPE must be a plain token: a
@@ -208,7 +215,14 @@ export async function buildVCard(card: ContactCard): Promise<string> {
     }
   }
 
-  if (card.bio) lines.push(`NOTE:${esc(card.bio)}`);
+  // The bio, plus the extra roles (a vCard has only one TITLE/ORG that contact apps show).
+  const note = [
+    card.bio,
+    moreRoles.length ? `Other roles:\n${moreRoles.map((a) => `• ${describeAffiliation(a)}`).join("\n")}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  if (note) lines.push(`NOTE:${esc(note)}`);
 
   const photo = await loadPhotoDataUrl(card.avatar);
   if (photo) {

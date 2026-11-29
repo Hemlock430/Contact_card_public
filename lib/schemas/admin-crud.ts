@@ -5,6 +5,7 @@ import {
   optionalUrlField,
   requiredText,
 } from "./common";
+import { normalizeWebsite } from "@/lib/affiliations";
 
 /**
  * Contact card form schema — the card is fully self-contained now:
@@ -19,6 +20,11 @@ export const contactCardSchema = z.object({
   name: requiredText("Team member name", 80),
   role: optionalText("Role", 80),
   organization: optionalText("Organization", 120),
+  organizationUrl: z
+    .string()
+    .refine((v) => !v.trim() || normalizeWebsite(v) !== null, "Please enter a valid website, e.g. https://example.com"),
+  // One "Role|Organization|Website" line per extra entry (see lib/affiliations.ts).
+  affiliationsRaw: optionalText("Roles & organizations", 6000),
   bio: optionalText("Bio", 1000),
   avatar: optionalUrlField,
   phonesRaw: optionalText("Phones", 2000),

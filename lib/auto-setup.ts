@@ -158,7 +158,8 @@ async function createTablesDirectly(): Promise<{ ok: boolean; note: string }> {
           ran++;
         } catch (err) {
           const msg = err instanceof Error ? err.message : "";
-          if (!/already exists|Duplicate (key|foreign key|constraint)|errno: 121|1826|1061/i.test(msg)) {
+          // "Duplicate column name" (1060): an ALTER TABLE ... ADD COLUMN from a migration that was already applied.
+          if (!/already exists|Duplicate (key|foreign key|constraint|column)|errno: 121|1826|1061|1060/i.test(msg)) {
             return { ok: false, note: `direct SQL failed: ${redact(msg).slice(-160)}` };
           }
         }

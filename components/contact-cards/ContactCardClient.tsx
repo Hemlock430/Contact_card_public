@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { SOCIAL_ICON_PATHS } from "@/lib/social-icons";
+import { describeAffiliation, websiteLabel, type Affiliation } from "@/lib/affiliations";
 
 /**
  * ContactCardClient — the interactive contact card rendered on the
@@ -36,6 +37,10 @@ export type ContactCardData = {
   name: string;
   role: string;
   organization: string;
+  /** Website of the main organization: the organization chip links to it. */
+  organizationUrl: string;
+  /** Extra roles / organizations (each with its own optional website). */
+  affiliations: Affiliation[];
   bio: string;
   avatar: string;
   phones: PhoneEntry[];
@@ -97,6 +102,16 @@ function MapIcon() {
 function GlobeIcon() {
   return (
     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a15 15 0 010 18 15 15 0 010-18" /></svg>
+  );
+}
+function BriefcaseIcon() {
+  return (
+    <svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M9 7V5a2 2 0 012-2h2a2 2 0 012 2v2M3 13h18" /></svg>
+  );
+}
+function ArrowUpRightIcon() {
+  return (
+    <svg viewBox="0 0 24 24"><path d="M7 17L17 7M8 7h9v9" /></svg>
   );
 }
 function ChevronIcon() {
@@ -225,7 +240,17 @@ function androidContactIntent(d: ContactCardData, fallbackUrl: string): string {
     ["email", d.emails[0]?.address],
     ["secondary_email", d.emails[1]?.address],
     ["postal", d.officeAddress],
-    ["notes", [d.websiteUrl, d.bio].filter(Boolean).join("\n")],
+    [
+      "notes",
+      [
+        d.websiteUrl,
+        d.organizationUrl,
+        d.bio,
+        ...d.affiliations.map((a) => `${describeAffiliation(a)}${a.website ? ` (${a.website})` : ""}`),
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    ],
   ];
   const parts = extras
     .filter(([, v]) => v && v.trim())
@@ -381,7 +406,21 @@ export default function ContactCardClient({ data }: { data: ContactCardData }) {
             {(data.role || data.organization) && (
               <div className="cc-chips">
                 {data.role && <span className="cc-chip cc-chip-role">{data.role}</span>}
-                {data.organization && <span className="cc-chip">{data.organization}</span>}
+                {data.organization &&
+                  (data.organizationUrl ? (
+                    <a
+                      className="cc-chip cc-chip-link"
+                      href={data.organizationUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={`Visit ${websiteLabel(data.organizationUrl)}`}
+                    >
+                      {data.organization}
+                      <ArrowUpRightIcon />
+                    </a>
+                  ) : (
+                    <span className="cc-chip">{data.organization}</span>
+                  ))}
               </div>
             )}
             {data.bio && <p className="cc-bio">{data.bio}</p>}
@@ -416,6 +455,42 @@ export default function ContactCardClient({ data }: { data: ContactCardData }) {
                 </a>
               ))}
             </nav>
+          )}
+
+          {/* More roles & organizations — each with its own optional website. */}
+          {data.affiliations.length > 0 && (
+            <section className="cc-panel cc-in" style={{ animationDelay: "210ms" }}>
+              <h2 className="cc-label">More roles &amp; organizations</h2>
+              {data.affiliations.map((a, i) => {
+                const content = (
+                  <>
+                    <span className="cc-ico"><BriefcaseIcon /></span>
+                    <span className="cc-rt">
+                      {a.role && a.organization && <span className="cc-rl">{a.role}</span>}
+                      <b>{a.organization || a.role}</b>
+                      {a.website && <span className="cc-rd">{websiteLabel(a.website)}</span>}
+                    </span>
+                    {a.website && <span className="cc-go-ico" aria-hidden="true"><ArrowUpRightIcon /></span>}
+                  </>
+                );
+                return a.website ? (
+                  <a
+                    key={i}
+                    className="cc-row"
+                    href={a.website}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Visit ${a.organization || a.role} website`}
+                  >
+                    {content}
+                  </a>
+                ) : (
+                  <div key={i} className="cc-row cc-row-static">
+                    {content}
+                  </div>
+                );
+              })}
+            </section>
           )}
 
           {hasPhones && (
@@ -693,6 +768,18 @@ body {
 @supports (background: color-mix(in srgb, red 10%, blue)) {
   .cc-chip-role { border-color: color-mix(in srgb, var(--cc-brand) 35%, transparent); }
 }
+/* Organization chip that links to the organization's website */
+a.cc-chip-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color .15s, background .15s, border-color .15s;
+}
+a.cc-chip-link svg { width: 12px; height: 12px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: .7; flex-shrink: 0; }
+a.cc-chip-link:hover { color: var(--cc-text); background: var(--cc-brand-soft); border-color: var(--cc-brand); }
+a.cc-chip-link:hover svg { opacity: 1; }
 .cc-bio {
   margin: 0 auto;
   max-width: 340px;
@@ -815,6 +902,25 @@ body {
 }
 .cc-rt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .cc-rl { font-size: 11.5px; font-weight: 400; color: var(--cc-muted); }
+/* website line under an organization name (More roles & organizations) */
+.cc-rd { font-size: 12px; font-weight: 400; color: var(--cc-brand); overflow-wrap: anywhere; }
+/* small round arrow button at the end of a row that opens a website */
+.cc-go-ico {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--cc-brand);
+  background: var(--cc-brand-soft);
+  border: 1px solid var(--cc-brand-soft);
+  transition: background .15s, color .15s, border-color .15s;
+}
+.cc-go-ico svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.cc-row:hover .cc-go-ico { background: var(--cc-brand); border-color: var(--cc-brand); color: #fff; }
+.cc-row-static { cursor: default; }
+.cc-row-static:hover, .cc-row-static:active { background: transparent; }
 .cc-rt b {
   font-size: 15px;
   font-weight: 500;

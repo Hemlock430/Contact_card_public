@@ -20,6 +20,8 @@ import { readJsonObject, INVALID_JSON_BODY } from "@/lib/api-body";
 const TEMPLATE_KEYS = [
   "role",
   "organization",
+  "organizationUrl",
+  "affiliationsRaw",
   "bio",
   "avatar",
   "phonesRaw",
@@ -46,7 +48,8 @@ function pickTemplateFields(body: unknown): TemplateValues | null {
     if (v !== undefined && v !== null && typeof v === "string") {
       // Bound storage: the editor caps each field via zod, but this route
       // accepts raw getValues() — enforce a hard ceiling here too.
-      out[key] = v.slice(0, 2000);
+      // (the roles & organizations list can hold up to 8 entries, so it gets a bigger ceiling)
+      out[key] = v.slice(0, key === "affiliationsRaw" ? 6000 : 2000);
       kept++;
     }
   }

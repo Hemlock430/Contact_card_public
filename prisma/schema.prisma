@@ -133,6 +133,12 @@ model ContactCard {
   socialLinks    String       @db.Text
   // Branding
   organization     String?    @db.Text
+  // Website of the main organization (the chip under the name links to it).
+  organizationUrl  String?    @db.Text
+  // Extra roles / organizations, a JSON array of { role, organization, website }
+  // (see lib/affiliations.ts). Null = none; the main role/organization above are
+  // never repeated in it.
+  affiliations     String?    @db.Text
   cardLogoUrl      String?    @db.Text
   qrCenterIconUrl  String?    @db.Text
   cardBrandColor   String?

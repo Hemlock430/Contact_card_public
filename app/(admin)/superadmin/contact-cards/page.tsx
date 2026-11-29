@@ -10,6 +10,8 @@ import {
 } from "@/components/admin/ui";
 import { UploadField } from "@/components/admin/UploadField";
 import { PhoneListEditor, EmailListEditor, SocialListEditor } from "@/components/admin/ContactListEditor";
+import { AffiliationEditor } from "@/components/admin/AffiliationEditor";
+import { affiliationsToRaw, describeAffiliation, parseAffiliations } from "@/lib/affiliations";
 import { useConfirm } from "@/components/admin/ConfirmDialog";
 import { useResettableForm } from "@/lib/hooks/use-resettable-form";
 import { confirmDiscardIfDirty } from "@/lib/hooks/use-unsaved-changes";
@@ -32,6 +34,8 @@ type ContactCard = {
   websiteUrl: string | null;
   socialLinks: string;
   organization: string | null;
+  organizationUrl: string | null;
+  affiliations: string | null;
   cardLogoUrl: string | null;
   qrCenterIconUrl: string | null;
   cardBrandColor: string | null;
@@ -58,6 +62,8 @@ const EMPTY_CARD_FORM: ContactCardFormValues = {
   name: "",
   role: "",
   organization: "",
+  organizationUrl: "",
+  affiliationsRaw: "",
   bio: "",
   avatar: "",
   phonesRaw: "",
@@ -73,7 +79,7 @@ const EMPTY_CARD_FORM: ContactCardFormValues = {
 };
 
 const CARD_FIELDS = [
-  "name", "role", "organization", "bio", "avatar", "phonesRaw", "emailsRaw",
+  "name", "role", "organization", "organizationUrl", "affiliationsRaw", "bio", "avatar", "phonesRaw", "emailsRaw",
   "officeAddress", "websiteUrl", "socialLinksRaw", "cardLogoUrl",
   "qrCenterIconUrl", "cardBrandColor", "footerTextLine1", "footerTextLine2",
 ] as const;
@@ -87,6 +93,8 @@ function buildContactCardPayload(values: ContactCardFormValues, isDraft?: boolea
     name: values.name,
     role: values.role,
     organization: values.organization,
+    organizationUrl: values.organizationUrl,
+    affiliationsRaw: values.affiliationsRaw,
     bio: values.bio,
     avatar: values.avatar,
     phonesRaw: values.phonesRaw,
@@ -311,11 +319,25 @@ function ContactCardFormModalInner({
           </div>
         </FormSection>
 
-        <FormSection title="Organization &amp; Bio" description="The company name and a short introduction.">
+        <FormSection title="Organization &amp; Bio" description="The company name, its website and a short introduction.">
           <div className="space-y-4">
-            <AdminInput label="Organization (shown under role on the card)" error={errors.organization?.message} placeholder="V-Chitra Pvt. Ltd." {...register("organization")} />
+            <div className="grid md:grid-cols-2 gap-4">
+              <AdminInput label="Organization (shown under role on the card)" error={errors.organization?.message} placeholder="V-Chitra Pvt. Ltd." {...register("organization")} />
+              <AdminInput label="Organization website (optional)" error={errors.organizationUrl?.message} placeholder="https://v-chitra.com" {...register("organizationUrl")} />
+            </div>
+            <p className="text-[12px] text-[var(--admin-muted-color,#64748B)] -mt-3">With a website, the organization name on the card becomes a link to it.</p>
             <AdminTextarea label="Bio (full description)" error={errors.bio?.message} placeholder="Short bio paragraph shown on the contact card..." rows={4} {...register("bio")} />
           </div>
+        </FormSection>
+
+        <FormSection title="More Roles &amp; Organizations" description="Another role at another organization? Add it here, each with its own website.">
+          <Controller
+            name="affiliationsRaw"
+            control={control}
+            render={({ field }) => (
+              <AffiliationEditor value={field.value ?? ""} onChange={field.onChange} error={errors.affiliationsRaw?.message} />
+            )}
+          />
         </FormSection>
 
         <FormSection title="Phone Numbers" description="Choose the type, then type the number.">
@@ -560,6 +582,8 @@ export default function ContactCardsPage() {
       name: card.name || "",
       role: card.role || "",
       organization: card.organization || "",
+      organizationUrl: card.organizationUrl || "",
+      affiliationsRaw: affiliationsToRaw(card.affiliations),
       bio: card.bio || "",
       avatar: card.avatar || "",
       phonesRaw,
@@ -701,7 +725,7 @@ export default function ContactCardsPage() {
   const draftCards = cards.filter((c) => c.isDraft);
   const q = query.trim().toLowerCase();
   const visibleCards = q
-    ? publishedCards.filter((c) => `${c.name} ${c.role} ${c.organization || ""}`.toLowerCase().includes(q))
+    ? publishedCards.filter((c) => `${c.name} ${c.role} ${c.organization || ""} ${parseAffiliations(c.affiliations).map(describeAffiliation).join(" ")}`.toLowerCase().includes(q))
     : publishedCards;
 
   return (

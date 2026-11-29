@@ -9,6 +9,7 @@
  */
 
 import { HEX_COLOR_RE } from "@/lib/schemas/common";
+import { normalizeAffiliations, normalizeWebsite } from "@/lib/affiliations";
 
 export const PHONE_TYPES = ["mobile", "whatsapp", "office", "home"] as const;
 export const EMAIL_TYPES = ["work", "personal", "home"] as const;
@@ -144,6 +145,9 @@ export function buildCardData(b: Record<string, unknown>) {
     websiteUrl: cleanUrl(b.websiteUrl, 400),
     socialLinks: normalizeSocials(b.socialLinksRaw ?? b.socialLinks),
     organization: cleanString(b.organization, 120),
+    // Website of the main organization + the extra "role at organization" entries.
+    organizationUrl: normalizeWebsite(b.organizationUrl),
+    affiliations: normalizeAffiliations(b.affiliationsRaw ?? b.affiliations),
     cardLogoUrl: cleanUrl(b.cardLogoUrl, 400),
     qrCenterIconUrl: cleanUrl(b.qrCenterIconUrl, 400),
     cardBrandColor: cleanHexColor(b.cardBrandColor),
