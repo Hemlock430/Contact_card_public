@@ -36,7 +36,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       select: { id: true, name: true, isDraft: true },
     });
     if (!existing) {
-      return NextResponse.json({ ok: false, error: "Contact card not found" }, { status: 404 });
+      return NextResponse.json({ ok: false, error: "vCard not found" }, { status: 404 });
     }
 
     // A body that carries ONLY isDraft is a pure state transition (e.g.
@@ -68,7 +68,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     return NextResponse.json({ ok: true, card });
   } catch (__e) {
     console.error("[contact-cards PUT]", __e);
-    return NextResponse.json({ ok: false, error: "Failed to update contact card" }, { status: 500 });
+    return NextResponse.json({ ok: false, error: "Failed to update vCard" }, { status: 500 });
   }
 }
 
@@ -80,10 +80,10 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
     // that is a 404 for the caller, not a server error.
     const deleted = await db.contactCard.deleteMany({ where: { id } });
     if (deleted.count === 0) {
-      return NextResponse.json({ ok: false, error: "Contact card not found" }, { status: 404 });
+      return NextResponse.json({ ok: false, error: "vCard not found" }, { status: 404 });
     }
     return NextResponse.json({ ok: true });
   } catch (__e) {
-    return NextResponse.json({ ok: false, error: "Failed to delete contact card" }, { status: 500 });
+    return NextResponse.json({ ok: false, error: "Failed to delete vCard" }, { status: 500 });
   }
 }

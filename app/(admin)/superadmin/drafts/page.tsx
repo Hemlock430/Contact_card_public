@@ -160,7 +160,7 @@ export default function DraftsPage() {
             href="/superadmin/contact-cards"
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[var(--admin-border-color,#E2E8F0)] bg-white text-[14px] font-medium text-[var(--admin-text-color,#0F172A)] hover:bg-[var(--admin-border-soft,#F1F5F9)] transition-colors"
           >
-            Back to Contact Cards
+            Back to vCards
           </Link>
         }
       />

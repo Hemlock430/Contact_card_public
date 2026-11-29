@@ -593,18 +593,18 @@ export default function SuperAdminLoginPage() {
 
           <div className="max-w-lg">
             <p className="mb-4 text-[12px] font-medium uppercase tracking-[0.22em] text-[#8fb0ff]">
-              V-Chitra Contact Cards
+              V-Chitra vCards
             </p>
             <h2
               className="text-4xl xl:text-[44px] font-semibold leading-[1.1] tracking-tight text-white"
               style={{ fontFamily: "Inter, system-ui, sans-serif" }}
             >
-              Your contact card,
+              Your vCard,
               <br />
               one scan away.
             </h2>
             <p className="mt-5 text-[16px] leading-relaxed text-white/70">
-              Create beautiful digital contact cards for your team and share them with a simple link or QR code.
+              Create beautiful digital vCards for your team and share them with a simple link or QR code.
               Update a detail once and everyone who scans it sees the latest version.
             </p>
             <ul className="mt-8 space-y-4">
@@ -678,7 +678,7 @@ export default function SuperAdminLoginPage() {
             <p className="text-sm mt-2 text-[var(--admin-muted-color,#64748B)]">
               {stage === "2fa"
                 ? "Enter the code from your authenticator app to continue."
-                : "Make your custom contact card — sign in to create, share and manage your team's digital cards."}
+                : "Make your custom vCard — sign in to create, share and manage your team's vCards."}
             </p>
           </div>
 

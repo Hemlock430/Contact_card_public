@@ -18,8 +18,8 @@ const poppins = Poppins({
 });
 
 export const metadata: Metadata = {
-  title: "Contact Card",
-  description: "Shareable digital contact card.",
+  title: "vCard",
+  description: "Shareable digital vCard.",
 };
 
 export const viewport: Viewport = {

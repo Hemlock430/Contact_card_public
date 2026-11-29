@@ -20,7 +20,7 @@ import { buildVCard, vcardFileName } from "@/lib/vcard";
 export const dynamic = "force-dynamic";
 
 function notFound() {
-  return new Response("Contact card not found.", {
+  return new Response("vCard not found.", {
     status: 404,
     headers: { "Content-Type": "text/plain" },
   });

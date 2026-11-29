@@ -204,7 +204,7 @@ export default function ImagesPage() {
     <>
       <AdminPageHeader
         title="Images"
-        description="A shared pool of images for contact cards — team photos, card logos and QR icons. Add many at once, rename them, and reuse them anywhere. JPEG, PNG or SVG. Deleting an image removes the file for real."
+        description="A shared pool of images for vCards — team photos, card logos and QR icons. Add many at once, rename them, and reuse them anywhere. JPEG, PNG or SVG. Deleting an image removes the file for real."
         action={
           <>
             <div

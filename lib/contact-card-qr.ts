@@ -233,12 +233,36 @@ export async function generateContactCardQrSvg(params: {
     defsTag = clipDef;
     logoImageTag = `<g clip-path="url(#qr-center-logo-clip)">${vectorLogo}</g>`;
   } else if (logoBuffer && logoMime !== "image/svg+xml") {
-    const logoBase64 = logoBuffer.toString("base64");
+    // A picture icon (PNG/JPEG). Written the way design tools read it: the older xlink:href (Illustrator
+    // ignores a bare href), an exact x/y/width/height that already crops the picture to the square (it
+    // ignores preserveAspectRatio), and the clip on a group around the picture (not on the picture).
+    let w = logoDim;
+    let h = logoDim;
+    try {
+      const sharp = (await import("sharp")).default;
+      if (logoMime === "image/webp") {
+        logoBuffer = await sharp(logoBuffer).png().toBuffer(); // PNG/JPEG are the formats every editor opens
+        logoMime = "image/png";
+      }
+      const meta = await sharp(logoBuffer).metadata();
+      const iw = meta.width || 0;
+      const ih = meta.height || 0;
+      if (iw > 0 && ih > 0) {
+        const cover = logoDim / Math.min(iw, ih); // fill the square, centred, overflow clipped
+        w = iw * cover;
+        h = ih * cover;
+      }
+    } catch {
+      /* unreadable size: show it as a square */
+    }
+    const px = Number((logoX + (logoDim - w) / 2).toFixed(3));
+    const py = Number((logoY + (logoDim - h) / 2).toFixed(3));
     defsTag = clipDef;
-    logoImageTag = `<image href="data:${logoMime};base64,${logoBase64}" x="${logoX}" y="${logoY}" width="${logoDim}" height="${logoDim}" preserveAspectRatio="xMidYMid slice" clip-path="url(#qr-center-logo-clip)" />`;
+    logoImageTag = `<g clip-path="url(#qr-center-logo-clip)"><image xlink:href="data:${logoMime};base64,${logoBuffer.toString("base64")}" x="${px}" y="${py}" width="${Number(w.toFixed(3))}" height="${Number(h.toFixed(3))}" /></g>`;
   } else {
+    // (dy instead of dominant-baseline: design tools ignore dominant-baseline and would draw the V too high)
     logoImageTag = `${badgeShape}
-      <text x="${cx}" y="${cy}" font-family="Poppins, system-ui, sans-serif" font-size="${fallbackFontSize}" font-weight="600" fill="#ffffff" text-anchor="middle" dominant-baseline="central">V</text>`;
+      <text x="${cx}" y="${cy}" dy="0.35em" font-family="Poppins, system-ui, sans-serif" font-size="${fallbackFontSize}" font-weight="600" fill="#ffffff" text-anchor="middle">V</text>`;
   }
 
   const overlaySvg = `
@@ -247,9 +271,15 @@ export async function generateContactCardQrSvg(params: {
     ${logoImageTag}
   </svg>`;
 
+  // xlink is declared once on the root: the picture icon and any <use> inside an inlined SVG icon use
+  // xlink:href, the form Illustrator reads.
+  const qrDoc = /xmlns:xlink=/.test(qrSvg)
+    ? qrSvg
+    : qrSvg.replace(/<svg\b/, () => '<svg xmlns:xlink="http://www.w3.org/1999/xlink"');
+
   // Function form on purpose: an inlined SVG logo may contain "$" characters, which a plain
   // replacement string would treat as special patterns ($&, $', $$).
-  return qrSvg.replace(/<\/svg>\s*$/, () => overlaySvg);
+  return qrDoc.replace(/<\/svg>\s*$/, () => overlaySvg);
 }
 
 /** The QR code as a PNG picture, size × size pixels (the SVG is drawn sharply at that size). */

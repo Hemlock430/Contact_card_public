@@ -11,7 +11,7 @@ import Topography from "@/components/public/Topography";
  * Self-styled (the public pages don't load the admin/Tailwind CSS).
  */
 export default function CardNotFound({
-  title = "Contact card not found",
+  title = "vCard not found",
   message = "The QR code may have expired.",
   hint = "",
 }: {

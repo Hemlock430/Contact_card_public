@@ -48,7 +48,7 @@ export async function POST(req: Request) {
     const otpAuthUrl = buildOtpAuthUrl({
       email: user.email,
       secret,
-      issuer: "Contact Card Studio",
+      issuer: "vCard Studio",
     });
     const qrDataUri = await generateQrCodeDataUri(otpAuthUrl);
 

@@ -27,7 +27,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       select: { code: true, sharerId: true, name: true, qrCenterIconUrl: true, qrStyle: true },
     });
     if (!card) {
-      return NextResponse.json({ ok: false, error: "Contact card not found" }, { status: 404 });
+      return NextResponse.json({ ok: false, error: "vCard not found" }, { status: 404 });
     }
 
     const svg = await generateContactCardQrSvg({

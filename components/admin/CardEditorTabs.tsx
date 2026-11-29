@@ -1,13 +1,17 @@
 "use client";
 
 /**
- * The fields of the "New / Edit Contact Card" form, laid out as four short tabs
+ * The fields of the "New / Edit vCard" form, laid out as four short tabs
  * instead of one long scrolling page:
  *
  *   Profile   — name, role, photo, bio
  *   Work      — organization (+ website) and the "More roles & organizations" list
  *   Contact   — phone numbers, emails, office address, website, social links
- *   Branding  — logo, QR center icon, brand color, footer text, section headings
+ *   Branding  — logo, QR center icon, brand color, footer text
+ *
+ * The heading each block shows on the public card can be renamed right next to the block
+ * ("Heading on the vCard", at the top-right of Phone numbers, Email addresses, Office and
+ * More roles & organizations).
  *
  * Every panel stays mounted (the inactive ones are only hidden), so nothing typed on
  * one tab is ever lost or re-initialised by switching to another. A red dot on a tab
@@ -18,7 +22,13 @@
  */
 
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
-import { Controller, type Control, type FieldErrors, type UseFormRegister } from "react-hook-form";
+import {
+  Controller,
+  type Control,
+  type FieldErrors,
+  type UseFormRegister,
+  type UseFormRegisterReturn,
+} from "react-hook-form";
 import { Briefcase, Palette, Phone, UserRound, type LucideIcon } from "lucide-react";
 import { AdminInput, AdminLabel, AdminTextarea } from "@/components/admin/ui";
 import { UploadField } from "@/components/admin/UploadField";
@@ -34,12 +44,12 @@ type FieldName = keyof ContactCardFormValues;
 
 export const CARD_TABS: { id: CardTabId; label: string; icon: LucideIcon; fields: FieldName[] }[] = [
   { id: "profile", label: "Profile", icon: UserRound, fields: ["name", "role", "avatar", "bio"] },
-  { id: "work", label: "Work", icon: Briefcase, fields: ["organization", "organizationUrl", "affiliationsRaw"] },
+  { id: "work", label: "Work", icon: Briefcase, fields: ["organization", "organizationUrl", "affiliationsRaw", "titleRoles"] },
   {
     id: "contact",
     label: "Contact",
     icon: Phone,
-    fields: ["phonesRaw", "emailsRaw", "officeAddress", "websiteUrl", "socialLinksRaw"],
+    fields: ["phonesRaw", "emailsRaw", "officeAddress", "websiteUrl", "socialLinksRaw", "titlePhone", "titleEmail", "titleOffice"],
   },
   {
     id: "branding",
@@ -51,10 +61,6 @@ export const CARD_TABS: { id: CardTabId; label: string; icon: LucideIcon; fields
       "cardBrandColor",
       "footerTextLine1",
       "footerTextLine2",
-      "titleRoles",
-      "titlePhone",
-      "titleEmail",
-      "titleOffice",
     ],
   },
 ];
@@ -70,15 +76,66 @@ export function firstTabWithError(errors: FieldErrors<ContactCardFormValues>): C
 }
 
 /** A titled block inside a tab: a small heading, then its fields. Blocks are separated by a thin line, not boxed. */
-function Group({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
+function Group({
+  title,
+  description,
+  headingField,
+  children,
+}: {
+  title: string;
+  description?: string;
+  /** Optional small input at the right of the title: the heading this block gets on the public card. */
+  headingField?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <section className="space-y-4 border-t border-[var(--admin-border-color,#E2E8F0)] pt-6 first:border-t-0 first:pt-0">
-      <header>
-        <h4 className="text-[13px] font-semibold text-[var(--admin-text-color,#0F172A)]">{title}</h4>
-        {description && <p className="mt-0.5 text-[12px] text-[var(--admin-muted-color,#64748B)]">{description}</p>}
+      <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0">
+          <h4 className="text-[13px] font-semibold text-[var(--admin-text-color,#0F172A)]">{title}</h4>
+          {description && <p className="mt-0.5 text-[12px] text-[var(--admin-muted-color,#64748B)]">{description}</p>}
+        </div>
+        {headingField}
       </header>
       {children}
     </section>
+  );
+}
+
+/**
+ * "Heading on the vCard": rename the title this block shows on the public card. Sits next to the
+ * block it belongs to; the faded text is the default heading, and empty keeps it.
+ */
+function HeadingField({
+  registration,
+  placeholder,
+  error,
+}: {
+  registration: UseFormRegisterReturn;
+  placeholder: string;
+  error?: string;
+}) {
+  return (
+    <div className="w-full sm:w-auto">
+      <label className="flex items-center gap-2 text-[12px] text-[var(--admin-muted-color,#64748B)]">
+        <span className="whitespace-nowrap">Heading on the vCard</span>
+        <input
+          type="text"
+          placeholder={placeholder}
+          maxLength={SECTION_TITLE_MAX}
+          aria-invalid={error ? true : undefined}
+          className={`min-w-0 flex-1 rounded-md border bg-white px-2.5 py-1.5 text-[13px] text-[var(--admin-text-color,#0F172A)] placeholder-[var(--admin-muted-soft,#94A3B8)] focus:outline-none focus:ring-2 focus:ring-[var(--admin-primary,#003CBE)]/12 sm:w-48 sm:flex-none ${
+            error ? "border-[var(--admin-danger,#EF4444)]" : "border-[var(--admin-border-color,#E2E8F0)]"
+          }`}
+          {...registration}
+        />
+      </label>
+      {error && (
+        <p role="alert" className="mt-1 text-[12px] font-medium text-[var(--admin-danger,#EF4444)]">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -126,7 +183,7 @@ export function CardEditorTabs({
     <div className="flex min-h-0 flex-1 flex-col">
       <div
         role="tablist"
-        aria-label="Contact card sections"
+        aria-label="vCard sections"
         className="flex flex-shrink-0 gap-1 overflow-x-auto border-b border-[var(--admin-border-color,#E2E8F0)] bg-white px-2 [scrollbar-width:none] sm:px-5 [&::-webkit-scrollbar]:hidden"
       >
         {CARD_TABS.map((tab, index) => {
@@ -235,7 +292,17 @@ export function CardEditorTabs({
               />
             </div>
           </Group>
-          <Group title="More roles & organizations" description="Another role somewhere else? Add it with its own website.">
+          <Group
+            title="More roles & organizations"
+            description="Another role somewhere else? Add it with its own website."
+            headingField={
+              <HeadingField
+                registration={register("titleRoles")}
+                placeholder={DEFAULT_SECTION_TITLES.roles}
+                error={errors.titleRoles?.message}
+              />
+            }
+          >
             <Controller
               name="affiliationsRaw"
               control={control}
@@ -248,7 +315,16 @@ export function CardEditorTabs({
 
         {/* ── Contact ─────────────────────────────────────────────── */}
         <div {...panel("contact")}>
-          <Group title="Phone numbers">
+          <Group
+            title="Phone numbers"
+            headingField={
+              <HeadingField
+                registration={register("titlePhone")}
+                placeholder={DEFAULT_SECTION_TITLES.phone}
+                error={errors.titlePhone?.message}
+              />
+            }
+          >
             <Controller
               name="phonesRaw"
               control={control}
@@ -257,7 +333,16 @@ export function CardEditorTabs({
               )}
             />
           </Group>
-          <Group title="Email addresses">
+          <Group
+            title="Email addresses"
+            headingField={
+              <HeadingField
+                registration={register("titleEmail")}
+                placeholder={DEFAULT_SECTION_TITLES.email}
+                error={errors.titleEmail?.message}
+              />
+            }
+          >
             <Controller
               name="emailsRaw"
               control={control}
@@ -266,7 +351,17 @@ export function CardEditorTabs({
               )}
             />
           </Group>
-          <Group title="Office">
+          <Group
+            title="Office"
+            description="The address and website are shown together in one block on the card."
+            headingField={
+              <HeadingField
+                registration={register("titleOffice")}
+                placeholder={DEFAULT_SECTION_TITLES.office}
+                error={errors.titleOffice?.message}
+              />
+            }
+          >
             <Controller
               name="officeAddress"
               control={control}
@@ -397,38 +492,6 @@ export function CardEditorTabs({
                 error={errors.footerTextLine2?.message}
                 placeholder="Powered by V-Chitra"
                 {...register("footerTextLine2")}
-              />
-            </div>
-          </Group>
-          <Group title="Section headings" description="Rename the headings on the public card. Leave empty to keep the default.">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <AdminInput
-                label="Phone"
-                error={errors.titlePhone?.message}
-                placeholder={DEFAULT_SECTION_TITLES.phone}
-                maxLength={SECTION_TITLE_MAX}
-                {...register("titlePhone")}
-              />
-              <AdminInput
-                label="Email"
-                error={errors.titleEmail?.message}
-                placeholder={DEFAULT_SECTION_TITLES.email}
-                maxLength={SECTION_TITLE_MAX}
-                {...register("titleEmail")}
-              />
-              <AdminInput
-                label="Office & web"
-                error={errors.titleOffice?.message}
-                placeholder={DEFAULT_SECTION_TITLES.office}
-                maxLength={SECTION_TITLE_MAX}
-                {...register("titleOffice")}
-              />
-              <AdminInput
-                label="More roles & organizations"
-                error={errors.titleRoles?.message}
-                placeholder={DEFAULT_SECTION_TITLES.roles}
-                maxLength={SECTION_TITLE_MAX}
-                {...register("titleRoles")}
               />
             </div>
           </Group>

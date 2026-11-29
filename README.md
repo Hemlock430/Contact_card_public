@@ -1,10 +1,10 @@
-# Contact Card Studio
+# vCard Studio
 
 A minimal, password-protected digital contact-card system built on **Next.js 16 + Node.js 22+ + Prisma + MySQL/MariaDB**.
 
 Two sides only:
 
-- **Public card** — `/contact/<code>?sharer_id=<secret>` renders a single team member's contact card (photo, phones, emails, office, website, socials — no QR code on the card). The **Save to Contact** button opens the phone's native "add to contacts" sheet by navigating to the server-side vCard route `/contact/<code>/vcard?sharer_id=<secret>`.
+- **Public card** — `/contact/<code>?sharer_id=<secret>` renders a single team member's vCard (photo, phones, emails, office, website, socials — no QR code on the card). The **Save to Contact** button opens the phone's native "add to contacts" sheet by navigating to the server-side vCard route `/contact/<code>/vcard?sharer_id=<secret>`.
 - **Admin** — `/superadmin/login` (with a **Forgot password?** link) → lands directly on `/superadmin/contact-cards` (no dashboard). Create/edit/delete cards, save card content as a reusable **default template**, copy short URLs, download print-ready QR SVGs. The profile page covers name/email/photo, password changes and locking the account; 2FA and session management are API-only (see §4).
 
 > This project is a heavily reduced fork of the V-Chitra agency platform: every dashboard, blog, project, career, media-library, analytics and AI feature was **removed** — not hidden. See `CHANGELOG-REDUCTION.md` for the full kept/deleted lists.
@@ -99,7 +99,7 @@ Every existing card becomes a published card (`isDraft` defaults to `false`) —
 
 | Route | Purpose |
 | --- | --- |
-| `/contact/[code]?sharer_id=…` | Public contact card (noindex, two-secret gated) |
+| `/contact/[code]?sharer_id=…` | Public vCard (noindex, two-secret gated) |
 | `/contact/[code]/vcard?sharer_id=…` | vCard 3.0 download — opens the native save-contact sheet on iOS/Android |
 | `/q/<name>/<code>` · `/c/<code>` | Short QR redirects (302 → full card URL) |
 | `/superadmin/login` | Login (with "Forgot password?" link) |
@@ -122,7 +122,7 @@ Every existing card becomes a published card (`isDraft` defaults to `false`) —
 - **Two secrets per card**: the path `code` AND the `?sharer_id=` value must both match; without either, the page and the vCard route return 404 and reveal nothing. The short QR redirects accept an 8-hex-character code only.
 - **Optional TOTP 2FA** (Google Authenticator-compatible) with one-time backup codes — API-only (`/api/admin/2fa/*`), there is no admin UI for it.
 - **Forgot password**: email-only recovery link — token stored as a bcrypt hash, single-use, 15-minute expiry, generic response for unknown emails (timing-padded), reset revokes ALL sessions. No SMTP? Use the CLI: `npm run reset-password -- <email> <new-password>`.
-- **Default card template**: "Save as default" stores the editor content (never the member name) server-side; "New Contact Card" prefills from it; "Remove default" clears it.
+- **Default card template**: "Save as default" stores the editor content (never the member name) server-side; "New vCard" prefills from it; "Remove default" clears it.
 - Uploads: extension + magic-byte validation via sharp, resized to ≤1200px, EXIF/GPS stripped, stored outside `public/` and served by a traversal-safe route handler.
 - SVG uploads (≤2 MB): checked by `lib/svg-validate.ts` — a file with scripts, `foreignObject`, animation, `on*` handlers, `javascript:` links or links to outside files/URLs is **rejected**, not repaired. SVGs are served with a locked-down CSP (`sandbox`, no scripts), and are converted to PNG before going into a QR code or a vCard photo.
 - Security headers (CSP, HSTS, nosniff, frame-deny, referrer policy) set in `next.config.ts`.

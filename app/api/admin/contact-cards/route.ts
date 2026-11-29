@@ -25,7 +25,7 @@ export async function GET() {
     });
     return NextResponse.json({ ok: true, cards });
   } catch (__e) {
-    return NextResponse.json({ ok: false, error: "Failed to load contact cards" }, { status: 500 });
+    return NextResponse.json({ ok: false, error: "Failed to load vCards" }, { status: 500 });
   }
 }
 
@@ -72,6 +72,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, card });
   } catch (__e) {
     console.error("[contact-cards POST]", __e);
-    return NextResponse.json({ ok: false, error: "Failed to create contact card" }, { status: 500 });
+    return NextResponse.json({ ok: false, error: "Failed to create vCard" }, { status: 500 });
   }
 }

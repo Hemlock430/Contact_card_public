@@ -45,7 +45,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 
     const updated = await db.contactCard.updateMany({ where: { id }, data });
     if (updated.count === 0) {
-      return NextResponse.json({ ok: false, error: "Contact card not found" }, { status: 404 });
+      return NextResponse.json({ ok: false, error: "vCard not found" }, { status: 404 });
     }
     const card = await db.contactCard.findUnique({
       where: { id },

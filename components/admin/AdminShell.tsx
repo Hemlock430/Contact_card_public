@@ -32,7 +32,7 @@ type NavItem = {
 };
 
 const NAV_ITEMS: NavItem[] = [
-  { label: "Contact Cards", href: "/superadmin/contact-cards", icon: QrCode },
+  { label: "vCards", href: "/superadmin/contact-cards", icon: QrCode },
   { label: "Drafts", href: "/superadmin/drafts", icon: FolderOpen, showDraftCount: true },
   { label: "Images", href: "/superadmin/images", icon: Images },
   { label: "My Profile", href: "/superadmin/profile", icon: User },
@@ -70,18 +70,23 @@ function AuthSpinner({ label }: { label: string }) {
   );
 }
 
+/** Page names that differ from their web address (the URL /superadmin/contact-cards stays as it is). */
+const SEGMENT_LABELS: Record<string, string> = { "contact-cards": "vCards" };
+
 function buildBreadcrumbs(pathname: string | null): { label: string; href?: string }[] {
   if (!pathname || pathname === "/superadmin") {
-    return [{ label: "Contact Cards", href: "/superadmin/contact-cards" }];
+    return [{ label: "vCards", href: "/superadmin/contact-cards" }];
   }
   const relative = pathname.replace(/^\/superadmin\/?/, "").replace(/\/+$/, "");
-  if (!relative) return [{ label: "Contact Cards", href: "/superadmin/contact-cards" }];
+  if (!relative) return [{ label: "vCards", href: "/superadmin/contact-cards" }];
   const segments = relative.split("/").filter(Boolean);
   return segments.map((segment, index) => {
     const href = `/superadmin/${segments.slice(0, index + 1).join("/")}`;
-    const label = segment
-      .replace(/-/g, " ")
-      .replace(/\b\w/g, (c) => c.toUpperCase());
+    const label =
+      SEGMENT_LABELS[segment] ??
+      segment
+        .replace(/-/g, " ")
+        .replace(/\b\w/g, (c) => c.toUpperCase());
     const isLast = index === segments.length - 1;
     return isLast ? { label } : { label, href };
   });
@@ -163,7 +168,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const isActive = (href: string) => pathname?.startsWith(href);
 
   const breadcrumbs = buildBreadcrumbs(pathname);
-  const breadcrumbPage = breadcrumbs[breadcrumbs.length - 1]?.label || "Contact Cards";
+  const breadcrumbPage = breadcrumbs[breadcrumbs.length - 1]?.label || "vCards";
 
   // Public auth pages (login / forgot-password / reset-password) render their
   // form for everyone who is NOT signed in — also after the session check has
@@ -196,7 +201,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             <div className="w-9 h-9 rounded-full bg-[var(--admin-primary,#003CBE)] flex items-center justify-center text-white font-bold text-[15px] flex-shrink-0">{user?.name?.charAt(0).toUpperCase() || "V"}</div>
           )}
           <div className="min-w-0">
-            <p className="text-[14px] font-semibold text-[var(--admin-text-color,#0F172A)] leading-tight tracking-tight truncate">Contact Card Studio</p>
+            <p className="text-[14px] font-semibold text-[var(--admin-text-color,#0F172A)] leading-tight tracking-tight truncate">vCard Studio</p>
             <p className="text-[11px] text-[var(--admin-muted-color,#64748B)] tracking-wide uppercase font-medium truncate">{breadcrumbPage || "Admin Panel"}</p>
           </div>
         </div>
@@ -224,7 +229,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </div>
           <div className="min-w-0">
             <p className="text-[15px] font-semibold text-[var(--admin-text-color,#0F172A)] leading-tight truncate">V-Chitra</p>
-            <p className="text-[12px] text-[var(--admin-muted-color,#64748B)] leading-tight">Contact Card</p>
+            <p className="text-[12px] text-[var(--admin-muted-color,#64748B)] leading-tight">vCard</p>
           </div>
         </div>
 

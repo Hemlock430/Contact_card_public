@@ -24,7 +24,7 @@ authenticator.options = {
 };
 
 // Shown as the account name in the authenticator app.
-const APP_NAME = "Contact Card Studio";
+const APP_NAME = "vCard Studio";
 
 /** Generate a new base32 secret (32 chars). Store this in the DB on enable. */
 export function generateTwoFactorSecret(): string {

@@ -99,7 +99,7 @@ function QrEditorInner({
         onClose={saving ? () => {} : onClose}
         onBeforeClose={handleBeforeClose}
         isDirty={isDirty}
-        title={`QR code — ${card.name || "Contact card"}`}
+        title={`QR code — ${card.name || "vCard"}`}
         size="lg"
         bodyClassName="p-4 sm:p-6 space-y-6 overflow-y-auto"
         footer={

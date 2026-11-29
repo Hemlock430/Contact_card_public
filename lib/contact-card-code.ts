@@ -43,7 +43,7 @@ export async function generateCardCode(shortSlug: string): Promise<string> {
     });
     if (!taken) return code;
   }
-  throw new Error("Could not generate a unique contact card code");
+  throw new Error("Could not generate a unique vCard code");
 }
 
 /**

@@ -40,7 +40,7 @@ export async function POST(req: Request) {
         where: { id: cardId },
         select: { code: true, sharerId: true, name: true },
       });
-      if (!card) return NextResponse.json({ ok: false, error: "Contact card not found" }, { status: 404 });
+      if (!card) return NextResponse.json({ ok: false, error: "vCard not found" }, { status: 404 });
       code = card.code;
       sharerId = card.sharerId;
       teamName = card.name;

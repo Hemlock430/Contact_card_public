@@ -31,8 +31,8 @@ export async function generateMetadata({
 
   if (!card || card.isDraft || !sharer_id || sharer_id !== card.sharerId) {
     return {
-      title: "Contact Card | V-Chitra",
-      description: "Private contact card.",
+      title: "vCard | V-Chitra",
+      description: "Private vCard.",
       robots: { index: false, follow: false },
     };
   }
@@ -43,7 +43,7 @@ export async function generateMetadata({
 
   return {
     title: `${name}${role ? ` — ${role}` : ""} | ${org}`,
-    description: `Contact card for ${name}${role ? ` (${role})` : ""}. Save the contact or use the share link.`,
+    description: `vCard for ${name}${role ? ` (${role})` : ""}. Save the contact or use the share link.`,
     robots: { index: false, follow: false },
     openGraph: {
       title: `${name}${role ? ` — ${role}` : ""}`,
@@ -97,7 +97,7 @@ export default async function ContactCardPage({
   if (!card || card.isDraft || !sharer_id || sharer_id !== card.sharerId) {
     return (
       <CardNotFound
-        title="Contact card not found"
+        title="vCard not found"
         message="This link may be invalid, expired, or missing the required share key."
         hint=""
       />

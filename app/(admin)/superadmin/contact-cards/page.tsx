@@ -196,7 +196,7 @@ function ContactCardFormModalInner({
     resetKey: `${mode}:${editingCardId ?? "new"}:${dataVersion}`,
   });
 
-  const handleBeforeClose = () => (saving ? false : confirmDiscardIfDirty(isDirty, confirm, "contact card"));
+  const handleBeforeClose = () => (saving ? false : confirmDiscardIfDirty(isDirty, confirm, "this vCard"));
   const requestClose = async () => {
     if (saving) return;
     if (await handleBeforeClose()) onClose();
@@ -221,7 +221,7 @@ function ContactCardFormModalInner({
       );
       const data = await res.json();
       if (!res.ok || !data.ok) {
-        const { firstField, summary } = applyServerErrors(data, setError, CARD_FIELDS, "Failed to save the contact card.");
+        const { firstField, summary } = applyServerErrors(data, setError, CARD_FIELDS, "Failed to save the vCard.");
         // Show the tab the problem is on.
         const problemTab = firstField ? tabForField(firstField) : null;
         if (problemTab) setActiveTab(problemTab);
@@ -233,12 +233,12 @@ function ContactCardFormModalInner({
         mode === "create"
           ? isDraftFlag
             ? "Draft saved — find it under Drafts in the left menu"
-            : "Contact card created"
+            : "vCard created"
           : isDraftFlag === false
-            ? "Contact card published — the public URL and QR are now live"
+            ? "vCard published — the public URL and QR are now live"
             : isDraftFlag === true
               ? "Draft updated"
-              : "Contact card saved";
+              : "vCard saved";
       onSaved(msg);
     } catch {
       onError("Network error");
@@ -274,7 +274,7 @@ function ContactCardFormModalInner({
       onClose={saving ? () => {} : onClose}
       onBeforeClose={handleBeforeClose}
       isDirty={isDirty}
-      title={mode === "create" ? "New Contact Card" : "Edit Contact Card"}
+      title={mode === "create" ? "New vCard" : "Edit vCard"}
       size="lg"
       bodyClassName="p-0 flex flex-col overflow-hidden"
       footer={
@@ -353,7 +353,7 @@ export default function ContactCardsPage() {
   const [qrEditCard, setQrEditCard] = useState<ContactCard | null>(null);
 
   // The saved "default card template" (loaded once) — prefills the
-  // "New Contact Card" editor so repeated cards start from the studio's
+  // "New vCard" editor so repeated cards start from the studio's
   // standard content instead of a blank form.
   const [savedDefault, setSavedDefault] = useState<ContactCardFormValues | null>(null);
   const [prefilledFromDefault, setPrefilledFromDefault] = useState(false);
@@ -535,8 +535,8 @@ export default function ContactCardsPage() {
 
   const handleDelete = async (id: string, name: string) => {
     const ok = await confirm({
-      title: "Delete contact card",
-      message: `Delete the contact card for ${name}? The QR code and public URL stop working immediately.`,
+      title: "Delete vCard",
+      message: `Delete the vCard for ${name}? The QR code and public URL stop working immediately.`,
       confirmText: "Delete",
       variant: "danger",
     });
@@ -544,7 +544,7 @@ export default function ContactCardsPage() {
     try {
       const r = await fetch(`/api/admin/contact-cards/${id}`, { method: "DELETE" });
       const d = await r.json();
-      if (d.ok) { setToast({ msg: "Contact card deleted", type: "success" }); load(); }
+      if (d.ok) { setToast({ msg: "vCard deleted", type: "success" }); load(); }
       else setToast({ msg: d.error || "Failed to delete", type: "error" });
     } catch { setToast({ msg: "Network error", type: "error" }); }
   };
@@ -598,12 +598,12 @@ export default function ContactCardsPage() {
   return (
     <>
       <AdminPageHeader
-        title="Contact Cards"
-        description="Create digital contact cards, share them with a link or QR code, and keep every detail up to date."
+        title="vCards"
+        description="Create digital vCards, share them with a link or QR code, and keep every detail up to date."
         action={
           <div className="flex items-center gap-2">
             <AdminViewModeToggle value={viewMode} onChange={setViewMode} gridTooltip="Detailed card view" listTooltip="Table view" />
-            <AdminButton onClick={openCreateModal}><Plus size={14} /> New Contact Card</AdminButton>
+            <AdminButton onClick={openCreateModal}><Plus size={14} /> New vCard</AdminButton>
           </div>
         }
       />
@@ -651,7 +651,7 @@ export default function ContactCardsPage() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search by name or role…"
-              aria-label="Search contact cards"
+              aria-label="Search vCards"
               className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-[var(--admin-border-color,#E2E8F0)] bg-white text-[14px] text-[var(--admin-text-color,#0F172A)] placeholder-[var(--admin-muted-soft,#94A3B8)] focus:outline-none focus:ring-2 focus:ring-[var(--admin-primary,#003CBE)]/15 focus:border-[var(--admin-primary,#003CBE)]/40"
             />
           </div>
@@ -659,7 +659,7 @@ export default function ContactCardsPage() {
       )}
 
       {cards.length === 0 ? (
-        <AdminEmptyState icon={QrCode} message="No contact cards yet. Click 'New Contact Card' to create one — or 'Save draft' in the editor to come back later." />
+        <AdminEmptyState icon={QrCode} message="No vCards yet. Click 'New vCard' to create one — or 'Save draft' in the editor to come back later." />
       ) : publishedCards.length === 0 ? (
         <AdminEmptyState icon={QrCode} message="No published cards yet — your drafts are in Drafts (left menu)." />
       ) : visibleCards.length === 0 ? (
@@ -723,7 +723,7 @@ export default function ContactCardsPage() {
                   <AdminIconLink href={getShortUrl(card)} external tooltip="Open public card" tone="primary">
                     <LinkIcon />
                   </AdminIconLink>
-                  <AdminIconAction tooltip="Delete contact card" tone="danger" onClick={() => handleDelete(card.id, card.name)}>
+                  <AdminIconAction tooltip="Delete vCard" tone="danger" onClick={() => handleDelete(card.id, card.name)}>
                     <Trash2 />
                   </AdminIconAction>
                 </AdminActionGroup>
@@ -753,7 +753,7 @@ export default function ContactCardsPage() {
                   <p className="text-[14px] text-[var(--admin-muted-color,#64748B)] truncate">{card.role || "No role added"}</p>
                 </div>
                 <AdminActionGroup>
-                  <AdminIconAction tooltip="Delete contact card" tone="danger" onClick={() => handleDelete(card.id, card.name)}>
+                  <AdminIconAction tooltip="Delete vCard" tone="danger" onClick={() => handleDelete(card.id, card.name)}>
                     <Trash2 />
                   </AdminIconAction>
                 </AdminActionGroup>

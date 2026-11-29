@@ -8,7 +8,7 @@ export default function Loading() {
         justifyContent: "center",
         background: "#0d0c0c",
       }}
-      aria-label="Loading contact card"
+      aria-label="Loading vCard"
     >
       <div
         style={{
