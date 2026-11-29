@@ -23,7 +23,7 @@ export const contactCardSchema = z.object({
   avatar: optionalUrlField,
   phonesRaw: optionalText("Phones", 2000),
   emailsRaw: optionalText("Emails", 2000),
-  officeAddress: optionalText("Office address", 300),
+  officeAddress: optionalText("Office address", 900),
   websiteUrl: optionalUrlField,
   socialLinksRaw: optionalText("Social links", 2000),
   cardLogoUrl: optionalUrlField,

@@ -14,6 +14,7 @@ import { useConfirm } from "@/components/admin/ConfirmDialog";
 import { useResettableForm } from "@/lib/hooks/use-resettable-form";
 import { confirmDiscardIfDirty } from "@/lib/hooks/use-unsaved-changes";
 import { applyServerErrors } from "@/lib/form-helpers";
+import { splitOfficeAddress, joinOfficeAddress } from "@/lib/office-address";
 import { contactCardSchema, type ContactCardFormValues } from "@/lib/schemas/admin-crud";
 
 type ContactCard = {
@@ -364,7 +365,38 @@ function ContactCardFormModalInner({
 
         <FormSection title="Office &amp; Web" description="Address, website and social media links.">
           <div className="space-y-4">
-            <AdminTextarea label="Office Address (multi-line)" error={errors.officeAddress?.message} placeholder={"Jhamsikhel, Lalitpur\nKathmandu, Nepal"} rows={2} {...register("officeAddress")} />
+            <Controller
+              name="officeAddress"
+              control={control}
+              render={({ field }) => {
+                const { address, mapsUrl } = splitOfficeAddress(field.value);
+                return (
+                  <div className="space-y-4">
+                    <AdminTextarea
+                      label="Office Address (multi-line)"
+                      error={errors.officeAddress?.message}
+                      placeholder={"Jhamsikhel, Lalitpur\nKathmandu, Nepal"}
+                      rows={2}
+                      value={address}
+                      onChange={(e) => field.onChange(joinOfficeAddress(e.target.value, mapsUrl))}
+                      onBlur={field.onBlur}
+                    />
+                    <div>
+                      <AdminInput
+                        label="Google Maps link (optional)"
+                        placeholder="https://maps.app.goo.gl/..."
+                        value={mapsUrl}
+                        onChange={(e) => field.onChange(joinOfficeAddress(address, e.target.value))}
+                        onBlur={field.onBlur}
+                      />
+                      <p className="mt-1.5 text-[12px] text-[var(--admin-muted-color,#64748B)]">
+                        Paste the link from Google Maps (Share → Copy link). The &quot;Get Directions&quot; button opens it. Leave empty to search by the address above.
+                      </p>
+                    </div>
+                  </div>
+                );
+              }}
+            />
             <AdminInput label="Personal Website URL" error={errors.websiteUrl?.message} placeholder="https://v-chitra.com" {...register("websiteUrl")} />
             <div>
               <AdminLabel>Social Links</AdminLabel>

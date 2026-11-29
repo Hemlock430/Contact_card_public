@@ -3,6 +3,7 @@ import { readFile } from "fs/promises";
 import path from "path";
 import type { ContactCard } from "@prisma/client";
 import { getStoredImage } from "@/lib/stored-images";
+import { splitOfficeAddress } from "@/lib/office-address";
 
 /**
  * Server-side vCard 3.0 builder for the public contact card.
@@ -175,14 +176,15 @@ export async function buildVCard(card: ContactCard): Promise<string> {
     lines.push(`EMAIL;TYPE=${type}:${esc(e.address)}`);
   }
 
-  if (card.officeAddress) {
+  const officeAddress = splitOfficeAddress(card.officeAddress).address;
+  if (officeAddress) {
     // ADR always has exactly seven components (RFC 2426 §3.3.1): post office
     // box; extended address; street; locality; region; postal code; country.
     // The card stores one free-text address, so it goes into the street
     // component with its line breaks kept ("\n") and the other six stay
     // empty. Splitting the text on commas and newlines used to produce a
     // 9- or 10-component value that contact apps read as a malformed address.
-    lines.push(`ADR;TYPE=WORK:;;${esc(card.officeAddress.trim())};;;;`);
+    lines.push(`ADR;TYPE=WORK:;;${esc(officeAddress.trim())};;;;`);
   }
 
   if (card.websiteUrl) lines.push(`URL:${esc(card.websiteUrl)}`);

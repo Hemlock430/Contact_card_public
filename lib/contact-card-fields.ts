@@ -140,7 +140,7 @@ export function buildCardData(b: Record<string, unknown>) {
     bio: cleanString(b.bio, 1000) ?? "",
     phones: normalizePhones(b.phonesRaw ?? b.phones),
     emails: normalizeEmails(b.emailsRaw ?? b.emails),
-    officeAddress: cleanString(b.officeAddress, 300),
+    officeAddress: cleanString(b.officeAddress, 900),
     websiteUrl: cleanUrl(b.websiteUrl, 400),
     socialLinks: normalizeSocials(b.socialLinksRaw ?? b.socialLinks),
     organization: cleanString(b.organization, 120),

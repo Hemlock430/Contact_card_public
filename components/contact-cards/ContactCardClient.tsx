@@ -41,6 +41,8 @@ export type ContactCardData = {
   phones: PhoneEntry[];
   emails: EmailEntry[];
   officeAddress: string;
+  /** Optional Google Maps link; when set, "Get Directions" opens it. */
+  officeMapsUrl?: string;
   websiteUrl: string;
   socials: SocialEntry[];
   // Card URL secrets — used to build the server-side vCard link below.
@@ -313,9 +315,11 @@ export default function ContactCardClient({ data }: { data: ContactCardData }) {
   const callPhone = data.phones.find((p) => p.type !== "whatsapp") || null;
   const waPhone = data.phones.find((p) => p.type === "whatsapp") || null;
   const firstEmail = data.emails[0] || null;
-  const mapsHref = hasOffice
-    ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(data.officeAddress.replace(/\n/g, ", "))}`
-    : "";
+  const mapsHref = data.officeMapsUrl
+    ? data.officeMapsUrl
+    : hasOffice
+      ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(data.officeAddress.replace(/\n/g, ", "))}`
+      : "";
   const quick: { key: string; label: string; href: string; external: boolean; icon: React.ReactNode }[] = [];
   if (callPhone) quick.push({ key: "call", label: "Call", href: telHref(callPhone.number), external: false, icon: <PhoneIcon /> });
   if (waPhone) quick.push({ key: "wa", label: "WhatsApp", href: whatsappHref(waPhone.number), external: true, icon: <WhatsappIcon /> });

@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import ContactCardClient from "@/components/contact-cards/ContactCardClient";
 import CardNotFound from "@/components/public/CardNotFound";
 import { getSiteSettings } from "@/lib/site-settings";
+import { splitOfficeAddress } from "@/lib/office-address";
 
 // Public route. HIDDEN — no nav links here. Force-dynamic so admin edits
 // appear immediately on the next card view (30s cache for light protection).
@@ -128,7 +129,8 @@ export default async function ContactCardPage({
     avatar: card.avatar || "",
     phones: parseJsonArray(card.phones, isPhone),
     emails: parseJsonArray(card.emails, isEmail),
-    officeAddress: card.officeAddress || "",
+    officeAddress: splitOfficeAddress(card.officeAddress).address,
+    officeMapsUrl: splitOfficeAddress(card.officeAddress).mapsUrl,
     websiteUrl: card.websiteUrl || "",
     socials: parseJsonArray(card.socialLinks, isSocial),
     // The client builds the Save-to-Contact link from code + sharerId:
