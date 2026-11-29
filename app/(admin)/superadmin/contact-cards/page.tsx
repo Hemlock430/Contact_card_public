@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import NextLink from "next/link";
 import { Controller } from "react-hook-form";
-import { Plus, Trash2, Download, QrCode, Link as LinkIcon, UserRound, Copy, Check, Pencil, Save, BookmarkPlus, X, Globe, PenLine, FolderOpen, Search } from "lucide-react";
+import { Plus, Trash2, Download, QrCode, Link as LinkIcon, UserRound, Copy, Check, Pencil, Save, X, Globe, PenLine, FolderOpen, Search } from "lucide-react";
 import {
   AdminPageHeader, AdminButton, AdminLoading, AdminEmptyState, AdminToast, AdminModal, AdminInput, AdminTextarea, AdminLabel,
   AdminActionGroup, AdminIconAction, AdminIconLink, AdminTooltip, AdminViewModeToggle, useAdminViewMode,
@@ -156,7 +156,6 @@ function ContactCardFormModalInner({
   initialValues,
   dataVersion,
   prefilledFromDefault,
-  onSaveAsDefault,
   onRemoveDefault,
   onClose,
   onSaved,
@@ -176,7 +175,6 @@ function ContactCardFormModalInner({
   onError: (msg: string) => void;
 }) {
   const [saving, setSaving] = useState(false);
-  const [savingDefault, setSavingDefault] = useState(false);
   const { confirm, ConfirmDialog } = useConfirm();
 
   const {
@@ -253,20 +251,6 @@ function ContactCardFormModalInner({
     void saveCard(getValues(), true);
   };
 
-  // "Save as default" stores the current form content (WITHOUT the name —
-  // every card is a different person) as the template that prefills the
-  // "New Contact Card" editor. No schema validation needed: everything is
-  // optional, and the API whitelist-clamps each field.
-  const handleSaveAsDefaultHere = async () => {
-    if (savingDefault) return;
-    setSavingDefault(true);
-    try {
-      await onSaveAsDefault(getValues());
-    } finally {
-      setSavingDefault(false);
-    }
-  };
-
   return (
     <>
     <AdminModal
@@ -280,15 +264,6 @@ function ContactCardFormModalInner({
       footer={
         <>
           <AdminButton variant="secondary" onClick={() => void requestClose()} disabled={saving}>Cancel</AdminButton>
-          <AdminButton
-            variant="outline"
-            onClick={() => void handleSaveAsDefaultHere()}
-            disabled={saving}
-            loading={savingDefault}
-            title="Save this content as the template for new cards (the name is not saved)"
-          >
-            <BookmarkPlus size={14} /> Save as default
-          </AdminButton>
           {/* Draft saves skip validation (a draft may be empty); publishing
               and normal saves go through the validated form submit. */}
           {(mode === "create" || editingIsDraft) && (
