@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import NextLink from "next/link";
 import { Controller, useWatch } from "react-hook-form";
-import { Plus, Trash2, Download, QrCode, Link as LinkIcon, UserRound, Copy, Check, Pencil, Save, X, Globe, PenLine, FolderOpen, Search } from "lucide-react";
+import { Plus, Trash2, Download, Loader2, QrCode, Link as LinkIcon, UserRound, Copy, Check, Pencil, Save, X, Globe, PenLine, FolderOpen, Search } from "lucide-react";
 import {
   AdminPageHeader, AdminButton, AdminLoading, AdminEmptyState, AdminToast, AdminModal, AdminInput, AdminTextarea, AdminLabel,
   AdminActionGroup, AdminIconAction, AdminIconLink, AdminTooltip, AdminViewModeToggle, useAdminViewMode,
@@ -538,6 +538,8 @@ export default function ContactCardsPage() {
   const { confirm, ConfirmDialog } = useConfirm();
 
   const [qrThumbs, setQrThumbs] = useState<Record<string, string>>({});
+  // The card whose QR code is shown large in the preview window (click a QR picture to open it).
+  const [qrPreviewCard, setQrPreviewCard] = useState<ContactCard | null>(null);
 
   // The saved "default card template" (loaded once) — prefills the
   // "New Contact Card" editor so repeated cards start from the studio's
@@ -769,10 +771,10 @@ export default function ContactCardsPage() {
     } catch { setToast({ msg: "Copy failed", type: "error" }); }
   };
 
-  const handleDownloadQr = (card: ContactCard) => {
+  const handleDownloadQr = (card: ContactCard, format: "svg" | "png" = "svg") => {
     const a = document.createElement("a");
-    a.href = `/api/admin/contact-cards/${card.id}/qr`;
-    a.download = `contact-card-${card.code}.svg`;
+    a.href = `/api/admin/contact-cards/${card.id}/qr${format === "png" ? "?format=png&size=1024" : ""}`;
+    a.download = `contact-card-${card.code}.${format}`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -876,14 +878,20 @@ export default function ContactCardsPage() {
                 </div>
               </div>
 
-              <div className="w-14 h-14 rounded-lg border border-[var(--admin-border-color,#E2E8F0)] bg-white p-1 flex items-center justify-center flex-shrink-0">
+              <button
+                type="button"
+                onClick={() => setQrPreviewCard(card)}
+                title="Click to see the QR code larger"
+                aria-label={`Preview the QR code of ${card.name}`}
+                className="w-14 h-14 rounded-lg border border-[var(--admin-border-color,#E2E8F0)] bg-white p-1 flex items-center justify-center flex-shrink-0 cursor-zoom-in hover:border-[var(--admin-primary,#003CBE)] hover:shadow-md transition"
+              >
                 {qrThumbs[card.id] ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={qrThumbs[card.id]} alt="QR code" className="w-full h-full" />
                 ) : (
                   <QrCode size={22} className="text-[var(--admin-muted-color,#64748B)]" />
                 )}
-              </div>
+              </button>
 
               <div className="flex items-center gap-2 flex-1 min-w-0">
                 <code className="text-[13px] text-[var(--admin-text-secondary,#334155)] bg-[var(--admin-bg,#F4F6FB)] rounded-lg px-3 py-2 flex-1 truncate font-mono">
@@ -951,14 +959,20 @@ export default function ContactCardsPage() {
 
               {/* QR + share link */}
               <div className="flex items-center gap-3 sm:gap-4 px-4 sm:px-5 pb-5 min-w-0">
-                <div className="w-20 h-20 sm:w-28 sm:h-28 bg-white border border-[var(--admin-border-color,#E2E8F0)] rounded-xl p-1.5 flex items-center justify-center flex-shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setQrPreviewCard(card)}
+                  title="Click to see the QR code larger"
+                  aria-label={`Preview the QR code of ${card.name}`}
+                  className="w-20 h-20 sm:w-28 sm:h-28 bg-white border border-[var(--admin-border-color,#E2E8F0)] rounded-xl p-1.5 flex items-center justify-center flex-shrink-0 cursor-zoom-in hover:border-[var(--admin-primary,#003CBE)] hover:shadow-md transition"
+                >
                   {qrThumbs[card.id] ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={qrThumbs[card.id]} alt="QR code" className="w-full h-full" />
                   ) : (
                     <QrCode size={32} className="text-[var(--admin-muted-color,#64748B)]" />
                   )}
-                </div>
+                </button>
                 <div className="min-w-0 flex-1">
                   <p className="text-[12px] font-medium uppercase tracking-wide text-[var(--admin-muted-color,#64748B)] mb-1.5">Share link</p>
                   <div className="flex items-center gap-2">
@@ -1035,8 +1049,80 @@ export default function ContactCardsPage() {
         onError={(msg) => setToast({ msg, type: "error" })}
       />
 
+      {/* Large QR preview: opens when a QR picture in the list is clicked. */}
+      <AdminModal
+        open={!!qrPreviewCard}
+        onClose={() => setQrPreviewCard(null)}
+        title={qrPreviewCard ? `QR code — ${qrPreviewCard.name || "Contact card"}` : "QR code"}
+        size="sm"
+        bodyClassName="p-4 sm:p-6 space-y-4 overflow-y-auto"
+        footer={
+          qrPreviewCard ? (
+            <>
+              <AdminButton variant="secondary" onClick={() => setQrPreviewCard(null)}>Close</AdminButton>
+              <AdminButton
+                variant="outline"
+                onClick={() => {
+                  const c = qrPreviewCard;
+                  setQrPreviewCard(null);
+                  openEditModal(c, "qr");
+                }}
+              >
+                <Pencil size={14} /> Edit QR
+              </AdminButton>
+              <AdminButton variant="outline" onClick={() => handleDownloadQr(qrPreviewCard, "svg")}>
+                <Download size={14} /> SVG
+              </AdminButton>
+              <AdminButton onClick={() => handleDownloadQr(qrPreviewCard, "png")}>
+                <Download size={14} /> Download PNG
+              </AdminButton>
+            </>
+          ) : undefined
+        }
+      >
+        {qrPreviewCard && (
+          <>
+            <QrPreviewImage key={qrPreviewCard.id} cardId={qrPreviewCard.id} name={qrPreviewCard.name} />
+            <code className="block break-all rounded-lg border border-[var(--admin-border-color,#E2E8F0)] bg-[var(--admin-bg-soft,#F8FAFC)] px-3 py-2 text-center text-[12px] text-[var(--admin-text-secondary,#334155)]">
+              {getShortUrl(qrPreviewCard)}
+            </code>
+            <p className="text-center text-[12px] text-[var(--admin-muted-color,#64748B)]">
+              Want other colors or a different center icon? Use <strong>Edit QR</strong>.
+            </p>
+          </>
+        )}
+      </AdminModal>
+
       {ConfirmDialog}
       {toast && <AdminToast message={toast.msg} type={toast.type} onClose={() => setToast(null)} />}
     </>
+  );
+}
+
+/** The QR code as a large picture (drawn by the server in the card's saved style). */
+function QrPreviewImage({ cardId, name }: { cardId: string; name: string }) {
+  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  return (
+    <div className="relative mx-auto aspect-square w-full max-w-[340px] rounded-2xl border border-[var(--admin-border-color,#E2E8F0)] bg-white p-3">
+      {state === "loading" && (
+        <span className="absolute inset-0 flex items-center justify-center" aria-label="Drawing the QR code">
+          <Loader2 size={28} className="animate-spin text-[var(--admin-primary,#003CBE)]" />
+        </span>
+      )}
+      {state === "error" ? (
+        <p role="alert" className="flex h-full items-center justify-center text-center text-[13px] font-medium text-[var(--admin-danger,#EF4444)]">
+          Could not draw the QR code. Please close this window and try again.
+        </p>
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={`/api/admin/contact-cards/${cardId}/qr?format=png&size=720`}
+          alt={`QR code of ${name}`}
+          onLoad={() => setState("ready")}
+          onError={() => setState("error")}
+          className={`h-full w-full object-contain transition-opacity ${state === "ready" ? "opacity-100" : "opacity-0"}`}
+        />
+      )}
+    </div>
   );
 }
