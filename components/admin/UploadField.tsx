@@ -49,7 +49,7 @@ export function UploadField({
   return (
     <div>
       <AdminLabel>{label}</AdminLabel>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
         {showPreview && (
         <div className="w-12 h-12 rounded-lg overflow-hidden bg-[var(--admin-border-soft,#F1F5F9)] border border-[var(--admin-border-color,#E2E8F0)] flex items-center justify-center flex-shrink-0">
           {value ? (
@@ -66,7 +66,7 @@ export function UploadField({
           onChange={(e) => onChange(e.target.value)}
           placeholder="/uploads/... or https://..."
           aria-invalid={error ? true : undefined}
-          className={`flex-1 px-3 py-2 text-[14px] rounded-lg border bg-white font-mono ${
+          className={`flex-1 min-w-0 basis-[calc(100%-4rem)] sm:basis-auto px-3 py-2 text-[14px] rounded-lg border bg-white font-mono ${
             error ? "border-[var(--admin-danger,#EF4444)]" : "border-[var(--admin-border-color,#E2E8F0)]"
           }`}
         />

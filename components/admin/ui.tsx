@@ -675,14 +675,14 @@ export function AdminModal({
   }[size];
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-2 sm:p-4"
+      className="fixed inset-0 z-50 bg-black/40 flex items-stretch sm:items-center justify-center p-0 sm:p-4"
     >
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`bg-[var(--admin-card-bg,#FFF)] rounded-xl shadow-2xl w-full ${sizeClass} max-h-[94vh] my-2 sm:my-6 flex flex-col overflow-hidden`}
+        className={`bg-[var(--admin-card-bg,#FFF)] rounded-none sm:rounded-xl shadow-2xl w-full ${sizeClass} h-[100dvh] sm:h-auto max-h-[100dvh] sm:max-h-[94vh] my-0 sm:my-6 flex flex-col overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-2 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[var(--admin-border-color,#E2E8F0)]">
@@ -705,9 +705,9 @@ export function AdminModal({
             </button>
           </AdminTooltip>
         </div>
-        <div className={bodyClassName || "p-4 sm:p-6 space-y-4 overflow-y-auto"}>{children}</div>
+        <div className={`flex-1 min-h-0 ${bodyClassName || "p-4 sm:p-6 space-y-4 overflow-y-auto"}`}>{children}</div>
         {footer && (
-          <div className="flex flex-wrap justify-end gap-2 sm:gap-3 px-4 sm:px-6 py-3.5 sm:py-4 border-t border-[var(--admin-border-color,#E2E8F0)] bg-[var(--admin-border-soft,#F1F5F9)]/50">
+          <div className="flex flex-wrap justify-end gap-2 sm:gap-3 max-sm:[&>*]:flex-1 max-sm:[&>*]:justify-center px-4 sm:px-6 py-3.5 sm:py-4 border-t border-[var(--admin-border-color,#E2E8F0)] bg-[var(--admin-border-soft,#F1F5F9)]/50">
             {footer}
           </div>
         )}

@@ -96,7 +96,7 @@ export default async function ContactCardPage({
       <CardNotFound
         title="Contact card not found"
         message="This link may be invalid, expired, or missing the required share key."
-        hint="Please ask the person who shared it with you for a fresh link."
+        hint=""
       />
     );
   }

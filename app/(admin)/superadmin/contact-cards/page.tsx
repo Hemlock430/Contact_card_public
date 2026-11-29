@@ -43,7 +43,7 @@ type ContactCard = {
 /** One clean, spaced block of the editor form (heading + short hint + fields). */
 function FormSection({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-xl border border-[var(--admin-border-color,#E2E8F0)] bg-[var(--admin-card-bg,#FFF)] p-5 sm:p-6">
+    <section className="rounded-xl border border-[var(--admin-border-color,#E2E8F0)] bg-[var(--admin-card-bg,#FFF)] p-3 sm:p-6 min-w-0">
       <div className="mb-5">
         <h3 className="text-[15px] font-semibold text-[var(--admin-text-color,#0F172A)]">{title}</h3>
         {description && <p className="mt-1 text-[13px] text-[var(--admin-muted-color,#64748B)]">{description}</p>}
@@ -308,7 +308,7 @@ function ContactCardFormModalInner({
     >
       <form id="contact-card-modal-form" noValidate onSubmit={handleSubmit(onValid)} className="space-y-5">
         {mode === "create" && prefilledFromDefault && (
-          <div className="flex items-center justify-between gap-3 p-3 rounded-lg bg-[var(--admin-primary-light,#003CBE12)] border border-[var(--admin-border-color,#E2E8F0)]">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-lg bg-[var(--admin-primary-light,#003CBE12)] border border-[var(--admin-border-color,#E2E8F0)]">
             <p className="text-[13px] text-[var(--admin-text-secondary,#334155)] m-0">
               Prefilled from your saved default — just type the team member&apos;s name and adjust anything else.
             </p>
@@ -385,7 +385,7 @@ function ContactCardFormModalInner({
               name="cardLogoUrl"
               control={control}
               render={({ field }) => (
-                <UploadField label="Card Top-Left Logo" value={field.value} onChange={field.onChange} error={errors.cardLogoUrl?.message} />
+                <UploadField label="Logo" value={field.value} onChange={field.onChange} error={errors.cardLogoUrl?.message} />
               )}
             />
             <p className="text-[12px] text-[var(--admin-muted-color,#64748B)] -mt-3">Shown in the top-left of the contact card. Leave empty to use the global agency logo.</p>

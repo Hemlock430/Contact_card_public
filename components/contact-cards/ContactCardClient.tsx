@@ -314,7 +314,7 @@ export default function ContactCardClient({ data }: { data: ContactCardData }) {
   const waPhone = data.phones.find((p) => p.type === "whatsapp") || null;
   const firstEmail = data.emails[0] || null;
   const mapsHref = hasOffice
-    ? `https://maps.google.com/?q=${encodeURIComponent(data.officeAddress.replace(/\n/g, ", "))}`
+    ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(data.officeAddress.replace(/\n/g, ", "))}`
     : "";
   const quick: { key: string; label: string; href: string; external: boolean; icon: React.ReactNode }[] = [];
   if (callPhone) quick.push({ key: "call", label: "Call", href: telHref(callPhone.number), external: false, icon: <PhoneIcon /> });
@@ -471,7 +471,7 @@ export default function ContactCardClient({ data }: { data: ContactCardData }) {
                       ))}
                     </b>
                   </span>
-                  <span className="cc-go">Directions</span>
+                  <span className="cc-go">Get Directions</span>
                 </a>
               )}
               {hasWebsite && (

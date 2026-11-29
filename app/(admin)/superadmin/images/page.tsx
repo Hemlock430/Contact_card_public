@@ -150,7 +150,7 @@ export default function ImagesPage() {
     async (img: LibraryImage) => {
       const ok = await confirm({
         title: "Delete image",
-        message: `"${img.name}" will be permanently deleted from the server. Any card that still uses it will show a broken image.`,
+        message: `"${img.name}" will be permanently deleted from the server. Any card that still uses it will have that image removed.`,
         confirmText: "Delete",
         variant: "danger",
       });
@@ -321,8 +321,7 @@ export default function ImagesPage() {
                       </button>
                     </AdminTooltip>
                     {renameButton(img)}
-                    {renameButton(img)}
-                  {deleteButtons(img)}
+                    {deleteButtons(img)}
                   </div>
                 </div>
               </div>

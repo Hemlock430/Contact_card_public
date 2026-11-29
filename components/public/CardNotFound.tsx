@@ -12,8 +12,8 @@ import Topography from "@/components/public/Topography";
  */
 export default function CardNotFound({
   title = "Contact card not found",
-  message = "The QR code may have expired or been deleted.",
-  hint = "Please ask the person who shared it with you for a fresh link.",
+  message = "The QR code may have expired.",
+  hint = "",
 }: {
   title?: string;
   message?: string;
@@ -82,6 +82,7 @@ export default function CardNotFound({
 }
 
 const CSS = `
+html, body { margin: 0; padding: 0; background: #03050b; }
 .cnf-root {
   position: relative;
   min-height: 100vh;

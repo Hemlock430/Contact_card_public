@@ -151,6 +151,30 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ name: 
 
 const DELETABLE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".webp"]);
 
+/** After a delete, empty every field that still pointed at the removed image. */
+async function clearImageLinks(url: string) {
+  try {
+    await db.contactCard.updateMany({ where: { avatar: url }, data: { avatar: "" } });
+    await db.contactCard.updateMany({ where: { cardLogoUrl: url }, data: { cardLogoUrl: "" } });
+    await db.contactCard.updateMany({ where: { qrCenterIconUrl: url }, data: { qrCenterIconUrl: "" } });
+    await db.adminUser.updateMany({ where: { profileImage: url }, data: { profileImage: "" } });
+    await db.siteSettings.updateMany({ where: { studioLogoUrl: url }, data: { studioLogoUrl: null } });
+    const settings = await db.siteSettings.findMany({ select: { id: true, defaultCard: true } });
+    for (const s of settings) {
+      if (!s.defaultCard || !s.defaultCard.includes(url)) continue;
+      let next = s.defaultCard;
+      try {
+        next = JSON.stringify(replaceInJson(JSON.parse(s.defaultCard), url, ""));
+      } catch {
+        next = s.defaultCard.split(url).join("");
+      }
+      await db.siteSettings.update({ where: { id: s.id }, data: { defaultCard: next } });
+    }
+  } catch (err) {
+    console.error("[images:delete] clearing links failed", err);
+  }
+}
+
 export async function DELETE(req: Request, { params }: { params: Promise<{ name: string }> }) {
   const { error } = await apiAdmin(req); if (error) return error;
   try {
@@ -165,7 +189,10 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ name:
 
     // Database images (the normal case) are deleted from the database.
     const removed = await db.uploadedImage.deleteMany({ where: { name } }).catch(() => ({ count: 0 }));
-    if (removed.count > 0) return NextResponse.json({ ok: true });
+    if (removed.count > 0) {
+      await clearImageLinks(`/uploads/${name}`);
+      return NextResponse.json({ ok: true });
+    }
 
     // Older file-based images.
     const target = path.join(uploadsDir(), name);
@@ -181,6 +208,7 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ name:
     }
 
     await unlink(target);
+    await clearImageLinks(`/uploads/${name}`);
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error("[images:delete]", err);
