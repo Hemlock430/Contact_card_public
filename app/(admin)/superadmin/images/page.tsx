@@ -27,7 +27,7 @@ import {
  * /superadmin/images — the Images library (the restored media library,
  * renamed to "Images").
  *
- * Deliberately simple: add (JPEG/PNG only), preview, delete, in three view
+ * Deliberately simple: add (JPEG/PNG/SVG), preview, delete, in three view
  * modes — Grid (large cards with details), Thumbnail (small square tiles)
  * and List (one row per image). No folders and no database rows — one flat
  * pool of files in storage/uploads. Images are linked by URL, so the same
@@ -204,7 +204,7 @@ export default function ImagesPage() {
     <>
       <AdminPageHeader
         title="Images"
-        description="A shared pool of images for contact cards — team photos, card logos and QR icons. Add many at once, rename them, and reuse them anywhere. Only JPEG and PNG. Deleting an image removes the file for real."
+        description="A shared pool of images for contact cards — team photos, card logos and QR icons. Add many at once, rename them, and reuse them anywhere. JPEG, PNG or SVG. Deleting an image removes the file for real."
         action={
           <>
             <div
@@ -264,7 +264,7 @@ export default function ImagesPage() {
         <UploadCloud size={20} />
         <span>
           <strong className="font-semibold text-[var(--admin-text-color,#0F172A)]">Drag and drop images here</strong>
-          {" "}or click to choose several at once · JPEG or PNG · max 8 MB each
+          {" "}or click to choose several at once · JPEG, PNG or SVG · max 8 MB each (SVG max 2 MB)
         </span>
       </div>
 
@@ -282,7 +282,7 @@ export default function ImagesPage() {
           <AdminEmptyState
             icon={Images}
             message="No images yet"
-            subtext='Click "Add image" to upload a JPEG or PNG (max 8 MB). Images you add here can be picked on every card.'
+            subtext='Click "Add image" to upload a JPEG, PNG or SVG (max 8 MB, SVG max 2 MB). Images you add here can be picked on every card.'
           />
         ) : view === "grid" ? (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-3 sm:gap-4">
@@ -539,7 +539,7 @@ export default function ImagesPage() {
       <input
         ref={fileRef}
         type="file"
-        accept="image/png,image/jpeg"
+        accept="image/png,image/jpeg,image/svg+xml,.svg"
         multiple
         className="hidden"
         onChange={(e) => void handleFiles(e.target.files)}

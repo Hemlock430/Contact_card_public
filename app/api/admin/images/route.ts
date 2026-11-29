@@ -11,7 +11,7 @@ import { db } from "@/lib/db";
  * GET   — lists every image in the pool. There are no folders: one flat
  *         directory (storage/uploads), newest first. Legacy .webp files that
  *         were uploaded before the JPEG/PNG-only rule still show up so they
- *         can be picked and deleted, but new uploads are JPEG/PNG only.
+ *         can be picked and deleted, but new uploads are JPEG, PNG or SVG only.
  * POST  — adds a new image (multipart/form-data, field: "file").
  *         Auth-protected (session + CSRF origin check).
  *

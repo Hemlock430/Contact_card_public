@@ -183,7 +183,7 @@ export function ImageLibraryPicker({
         footer={
           <>
             <span className="mr-auto text-[12px] text-[var(--admin-muted-color,#64748B)] hidden sm:block">
-              Only JPEG and PNG · max 8 MB each · you can pick several files at once
+              JPEG, PNG or SVG · max 8 MB each (SVG max 2 MB) · you can pick several files at once
             </span>
             <AdminButton
               type="button"
@@ -254,7 +254,7 @@ export function ImageLibraryPicker({
             </div>
             <p className="text-[15px] font-medium text-[var(--admin-text-color,#0F172A)]">The library is empty</p>
             <p className="text-[13px] text-[var(--admin-muted-color,#64748B)] mt-1">
-              Click &quot;Add images&quot; to upload JPEGs or PNGs — you can choose several at once.
+              Click &quot;Add images&quot; to upload JPEG, PNG or SVG files — you can choose several at once.
             </p>
           </div>
         ) : view === "grid" ? (
@@ -351,7 +351,7 @@ export function ImageLibraryPicker({
         <input
           ref={fileRef}
           type="file"
-          accept="image/png,image/jpeg"
+          accept="image/png,image/jpeg,image/svg+xml,.svg"
           multiple
           className="hidden"
           onChange={(e) => void handleFiles(e.target.files)}

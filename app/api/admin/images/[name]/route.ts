@@ -149,7 +149,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ name: 
  * Auth-protected (session + CSRF origin check).
  */
 
-const DELETABLE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".webp"]);
+const DELETABLE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".webp", ".svg"]);
 
 /** After a delete, empty every field that still pointed at the removed image. */
 async function clearImageLinks(url: string) {

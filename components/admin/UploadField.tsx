@@ -10,7 +10,7 @@ import { ImageLibraryPicker, IMAGE_RENAMED_EVENT } from "@/components/admin/Imag
  * QR center icon). Two ways to set the value:
  *   1. Click "Add image" — opens the Images library (ImageLibraryPicker):
  *      pick an image that is already uploaded (the same file can be linked
- *      from many places — nothing is copied) or add a new JPEG/PNG straight
+ *      from many places — nothing is copied) or add a new JPEG/PNG/SVG straight
  *      from the picker.
  *   2. Type/paste any URL or site path (e.g. /uploads/photo.jpg).
  *

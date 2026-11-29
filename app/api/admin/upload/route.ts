@@ -14,8 +14,8 @@ import { saveUploadedImage } from "@/lib/image-upload";
  * validation/normalization rules are shared with that endpoint via
  * lib/image-upload.ts:
  *
- * • Accepts JPEG / PNG only, up to 8 MB.
- * • Resizes to max 1200×1200 with sharp (keeps transparency for PNG logos).
+ * • Accepts JPEG / PNG (up to 8 MB) and SVG (up to 2 MB, checked and stored as vector).
+ * • Resizes JPEG/PNG to max 1200×1200 with sharp (keeps transparency for PNG logos).
  * • Strips EXIF/GPS metadata.
  * • Writes to <project>/storage/uploads/ — OUTSIDE public/, because Next.js
  *   only serves files that existed in public/ at build time; runtime-uploaded

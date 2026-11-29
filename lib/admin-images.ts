@@ -28,7 +28,7 @@ export async function listLibraryImages(): Promise<LibraryImage[]> {
   return data.images as LibraryImage[];
 }
 
-/** Uploads a new image (JPEG/PNG only — enforced again by the server). */
+/** Uploads a new image (JPEG, PNG or SVG — enforced again by the server). */
 export async function uploadLibraryImage(file: File): Promise<LibraryImage> {
   const body = new FormData();
   body.append("file", file);

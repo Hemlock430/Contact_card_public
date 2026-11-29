@@ -3,6 +3,7 @@ import { readFile } from "fs/promises";
 import path from "path";
 import type { ContactCard } from "@prisma/client";
 import { getStoredImage } from "@/lib/stored-images";
+import { svgToPng } from "@/lib/svg-validate";
 import { splitOfficeAddress } from "@/lib/office-address";
 
 /**
@@ -96,6 +97,15 @@ async function loadPhotoDataUrl(avatar: string | null): Promise<{ base64: string
   // Uploaded images live in the database first.
   if (matchedPrefix === "uploads/") {
     const stored = await getStoredImage(fileName);
+    if (stored && stored.contentType === "image/svg+xml") {
+      // Contact apps can't show an SVG photo: send a PNG drawing of it instead.
+      try {
+        const png = await svgToPng(stored.data, 512);
+        return png.length <= 1_500_000 ? { base64: png.toString("base64"), mime: "image/png" } : null;
+      } catch {
+        return null;
+      }
+    }
     if (stored && stored.data.length <= 1_500_000) {
       return { base64: stored.data.toString("base64"), mime: stored.contentType };
     }

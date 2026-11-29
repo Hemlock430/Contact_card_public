@@ -400,7 +400,7 @@ function ContactCardFormModalInner({
               name="qrCenterIconUrl"
               control={control}
               render={({ field }) => (
-                <UploadField label="QR Center Icon (PNG)" value={field.value} onChange={field.onChange} error={errors.qrCenterIconUrl?.message} />
+                <UploadField label="QR Center Icon (PNG or SVG)" value={field.value} onChange={field.onChange} error={errors.qrCenterIconUrl?.message} />
               )}
             />
             <p className="text-[12px] text-[var(--admin-muted-color,#64748B)] -mt-3">Embedded in the center of the QR code SVG. Leave empty to use the global agency logo.</p>

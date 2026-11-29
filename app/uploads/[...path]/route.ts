@@ -27,7 +27,20 @@ const MIME_BY_EXT: Record<string, string> = {
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
   ".webp": "image/webp",
+  ".svg": "image/svg+xml",
 };
+
+// An SVG opened directly in a tab is a document, not just a picture. This policy
+// stops it from running any script (and from loading anything) even if one slipped
+// past the upload checks; inside <img> tags SVG never runs scripts anyway.
+const SVG_LOCKDOWN_HEADERS = {
+  "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox",
+  "X-Frame-Options": "DENY",
+} as const;
+
+function securityHeaders(contentType: string): Record<string, string> {
+  return contentType === "image/svg+xml" ? { ...SVG_LOCKDOWN_HEADERS } : {};
+}
 
 function notFound() {
   return new NextResponse("Not found", { status: 404 });
@@ -46,8 +59,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ path: s
   if (!mime) return notFound();
 
   // 1) The database (where uploads are stored now — survives redeploys).
+  // A ".svg" name only serves real SVG rows, and a raster name never serves SVG bytes.
   const stored = await getStoredImage(name);
-  if (stored) {
+  if (stored && (stored.contentType === "image/svg+xml") === (mime === "image/svg+xml")) {
     return new NextResponse(new Uint8Array(stored.data), {
       status: 200,
       headers: {
@@ -56,6 +70,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ path: s
         // Names can be renamed/reused, so no "immutable": a short cache keeps it fast but fresh.
         "Cache-Control": "public, max-age=300, stale-while-revalidate=3600",
         "X-Content-Type-Options": "nosniff",
+        ...securityHeaders(stored.contentType),
       },
     });
   }
@@ -79,6 +94,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ path: s
           "Content-Length": String(stat.size),
           "Cache-Control": "public, max-age=31536000, immutable",
           "X-Content-Type-Options": "nosniff",
+          ...securityHeaders(mime),
         },
       });
     } catch {

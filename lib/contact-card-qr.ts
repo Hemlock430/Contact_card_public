@@ -3,6 +3,10 @@ import { existsSync } from "fs";
 import path from "path";
 import { db } from "@/lib/db";
 import { getStoredImage } from "@/lib/stored-images";
+import { svgToPng } from "@/lib/svg-validate";
+
+/** An SVG icon is turned into a PNG this many pixels wide before it goes into the QR code. */
+const QR_ICON_SVG_PX = 256;
 
 async function loadLogoFromPath(logoPath: string): Promise<{ buffer: Buffer; mime: string } | null> {
   // SSRF hardening: reject all remote URLs; logos must be local files.
@@ -22,6 +26,14 @@ async function loadLogoFromPath(logoPath: string): Promise<{ buffer: Buffer; mim
     if (stored) {
       let buffer = stored.data;
       let mime = stored.contentType;
+      if (mime === "image/svg+xml") {
+        // Drawn into the QR as a sharp PNG (an SVG nested inside the QR's SVG is never embedded).
+        try {
+          return { buffer: await svgToPng(buffer, QR_ICON_SVG_PX), mime: "image/png" };
+        } catch {
+          return null; // unreadable SVG: use the next fallback logo
+        }
+      }
       if (buffer.length > 48 * 1024) {
         try {
           const sharp = (await import("sharp")).default;
@@ -57,7 +69,7 @@ async function loadLogoFromPath(logoPath: string): Promise<{ buffer: Buffer; mim
     if (!existsSync(localPath)) continue;
     try {
       const { readFile } = await import("fs/promises");
-      let buffer = await readFile(localPath);
+      let buffer: Buffer = await readFile(localPath);
       const ext = path.extname(localPath).toLowerCase();
       let mime =
         ext === ".svg"
@@ -67,11 +79,16 @@ async function loadLogoFromPath(logoPath: string): Promise<{ buffer: Buffer; mim
           : ext === ".webp"
           ? "image/webp"
           : "image/png";
+      const isSvgFile = mime === "image/svg+xml";
+      if (isSvgFile) {
+        buffer = await svgToPng(buffer, QR_ICON_SVG_PX);
+        mime = "image/png";
+      }
       // The icon is drawn at about a tenth of the QR size, so a small copy is
       // enough. Embedding the upload at its stored size (up to 1200 px, often
       // several hundred KB) would bloat every QR SVG — and the public card
       // page renders one.
-      if (mime !== "image/svg+xml" && buffer.length > 48 * 1024) {
+      if (!isSvgFile && buffer.length > 48 * 1024) {
         const sharp = (await import("sharp")).default;
         buffer = await sharp(buffer, { failOn: "error" })
           .resize(128, 128, { fit: "inside" })

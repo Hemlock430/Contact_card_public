@@ -58,6 +58,19 @@ const nextConfig = {
           },
         ],
       },
+      {
+        // Uploaded SVGs opened directly in a tab: no scripts at all (not even inline
+        // ones), nothing loaded, sandboxed. Listed AFTER the rule above on purpose —
+        // when two rules set the same header, the later one wins. Inside <img> tags
+        // SVG never runs scripts, so cards and QR codes are not affected.
+        source: "/uploads/:file(.+\\.svg)",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox",
+          },
+        ],
+      },
     ];
   },
 };

@@ -124,6 +124,7 @@ Every existing card becomes a published card (`isDraft` defaults to `false`) —
 - **Forgot password**: email-only recovery link — token stored as a bcrypt hash, single-use, 15-minute expiry, generic response for unknown emails (timing-padded), reset revokes ALL sessions. No SMTP? Use the CLI: `npm run reset-password -- <email> <new-password>`.
 - **Default card template**: "Save as default" stores the editor content (never the member name) server-side; "New Contact Card" prefills from it; "Remove default" clears it.
 - Uploads: extension + magic-byte validation via sharp, resized to ≤1200px, EXIF/GPS stripped, stored outside `public/` and served by a traversal-safe route handler.
+- SVG uploads (≤2 MB): checked by `lib/svg-validate.ts` — a file with scripts, `foreignObject`, animation, `on*` handlers, `javascript:` links or links to outside files/URLs is **rejected**, not repaired. SVGs are served with a locked-down CSP (`sandbox`, no scripts), and are converted to PNG before going into a QR code or a vCard photo.
 - Security headers (CSP, HSTS, nosniff, frame-deny, referrer policy) set in `next.config.ts`.
 - `npm audit`: **0 vulnerabilities** at release time (Node 24, npm 11).
 
