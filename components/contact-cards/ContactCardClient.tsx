@@ -457,9 +457,36 @@ export default function ContactCardClient({ data }: { data: ContactCardData }) {
             </nav>
           )}
 
-          {/* More roles & organizations — each with its own optional website. */}
+          {hasPhones && (
+            <section className="cc-panel cc-in" style={{ animationDelay: "240ms" }}>
+              <h2 className="cc-label">Phone</h2>
+              {listedPhones.map((p, i) => {
+                const href = p.type === "whatsapp" ? whatsappHref(p.number) : telHref(p.number);
+                return (
+                  <a
+                    key={i}
+                    className="cc-row"
+                    href={href}
+                    target={p.type === "whatsapp" ? "_blank" : undefined}
+                    rel={p.type === "whatsapp" ? "noopener noreferrer" : undefined}
+                  >
+                    <span className="cc-ico">
+                      {p.type === "whatsapp" ? <WhatsappIcon /> : p.type === "office" ? <OfficeIcon /> : <PhoneIcon />}
+                    </span>
+                    <span className="cc-rt">
+                      <span className="cc-rl">{p.label}</span>
+                      <b>{p.number}</b>
+                    </span>
+                    <span className="cc-chev"><ChevronIcon /></span>
+                  </a>
+                );
+              })}
+            </section>
+          )}
+
+          {/* More roles & organizations — each with its own optional website. Sits below Phone. */}
           {data.affiliations.length > 0 && (
-            <section className="cc-panel cc-in" style={{ animationDelay: "210ms" }}>
+            <section className="cc-panel cc-in" style={{ animationDelay: "265ms" }}>
               <h2 className="cc-label">More roles &amp; organizations</h2>
               {data.affiliations.map((a, i) => {
                 const content = (
@@ -488,33 +515,6 @@ export default function ContactCardClient({ data }: { data: ContactCardData }) {
                   <div key={i} className="cc-row cc-row-static">
                     {content}
                   </div>
-                );
-              })}
-            </section>
-          )}
-
-          {hasPhones && (
-            <section className="cc-panel cc-in" style={{ animationDelay: "240ms" }}>
-              <h2 className="cc-label">Phone</h2>
-              {listedPhones.map((p, i) => {
-                const href = p.type === "whatsapp" ? whatsappHref(p.number) : telHref(p.number);
-                return (
-                  <a
-                    key={i}
-                    className="cc-row"
-                    href={href}
-                    target={p.type === "whatsapp" ? "_blank" : undefined}
-                    rel={p.type === "whatsapp" ? "noopener noreferrer" : undefined}
-                  >
-                    <span className="cc-ico">
-                      {p.type === "whatsapp" ? <WhatsappIcon /> : p.type === "office" ? <OfficeIcon /> : <PhoneIcon />}
-                    </span>
-                    <span className="cc-rt">
-                      <span className="cc-rl">{p.label}</span>
-                      <b>{p.number}</b>
-                    </span>
-                    <span className="cc-chev"><ChevronIcon /></span>
-                  </a>
                 );
               })}
             </section>
