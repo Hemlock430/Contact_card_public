@@ -21,7 +21,7 @@
  * component only draws the fields from the react-hook-form `register` / `control` it is given.
  */
 
-import { useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import {
   Controller,
   type Control,
@@ -34,7 +34,7 @@ import { AdminInput, AdminLabel, AdminTextarea } from "@/components/admin/ui";
 import { UploadField } from "@/components/admin/UploadField";
 import { AffiliationEditor } from "@/components/admin/AffiliationEditor";
 import { PhoneListEditor, EmailListEditor, SocialListEditor } from "@/components/admin/ContactListEditor";
-import { splitOfficeAddress, joinOfficeAddress } from "@/lib/office-address";
+import { splitOfficeAddress, joinOfficeAddress, isMapsUrl } from "@/lib/office-address";
 import { DEFAULT_SECTION_TITLES, SECTION_TITLE_MAX } from "@/lib/section-titles";
 import type { ContactCardFormValues } from "@/lib/schemas/admin-crud";
 
@@ -135,6 +135,58 @@ function HeadingField({
           {error}
         </p>
       )}
+    </div>
+  );
+}
+
+/**
+ * Address and Maps link share one form value. The link box keeps its own text
+ * so a half-typed link never moves into the address; only a full http(s) link
+ * is stored.
+ */
+function OfficeFields({
+  value,
+  onChange,
+  onBlur,
+  error,
+}: {
+  value: string | null | undefined;
+  onChange: (next: string) => void;
+  onBlur: () => void;
+  error?: string;
+}) {
+  const { address, mapsUrl } = splitOfficeAddress(value);
+  const [draft, setDraft] = useState<{ text: string; value: string } | null>(null);
+  // Ignore the draft once the form value changes elsewhere (reset, other card).
+  const link = draft && draft.value === (value ?? "") ? draft.text : mapsUrl;
+  const incomplete = link.trim() !== "" && !isMapsUrl(link);
+
+  const update = (nextAddress: string, nextLink: string) => {
+    const next = joinOfficeAddress(nextAddress, isMapsUrl(nextLink) ? nextLink : "");
+    setDraft({ text: nextLink, value: next });
+    onChange(next);
+  };
+
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      <AdminTextarea
+        label="Address"
+        error={error}
+        placeholder={"Jhamsikhel, Lalitpur\nKathmandu, Nepal"}
+        rows={3}
+        value={address}
+        onChange={(e) => update(e.target.value, link)}
+        onBlur={onBlur}
+      />
+      <AdminInput
+        label="Google Maps link (optional)"
+        placeholder="https://maps.app.goo.gl/…"
+        hint="Google Maps → Share → Copy link. “Get Directions” opens it; empty = search by the address."
+        error={incomplete ? "Paste the full link, starting with https://. It will not be saved like this." : undefined}
+        value={link}
+        onChange={(e) => update(address, e.target.value)}
+        onBlur={onBlur}
+      />
     </div>
   );
 }
@@ -365,30 +417,14 @@ export function CardEditorTabs({
             <Controller
               name="officeAddress"
               control={control}
-              render={({ field }) => {
-                const { address, mapsUrl } = splitOfficeAddress(field.value);
-                return (
-                  <div className="grid gap-4 md:grid-cols-2">
-                    <AdminTextarea
-                      label="Address"
-                      error={errors.officeAddress?.message}
-                      placeholder={"Jhamsikhel, Lalitpur\nKathmandu, Nepal"}
-                      rows={3}
-                      value={address}
-                      onChange={(e) => field.onChange(joinOfficeAddress(e.target.value, mapsUrl))}
-                      onBlur={field.onBlur}
-                    />
-                    <AdminInput
-                      label="Google Maps link (optional)"
-                      placeholder="https://maps.app.goo.gl/…"
-                      hint="Google Maps → Share → Copy link. “Get Directions” opens it; empty = search by the address."
-                      value={mapsUrl}
-                      onChange={(e) => field.onChange(joinOfficeAddress(address, e.target.value))}
-                      onBlur={field.onBlur}
-                    />
-                  </div>
-                );
-              }}
+              render={({ field }) => (
+                <OfficeFields
+                  value={field.value}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                  error={errors.officeAddress?.message}
+                />
+              )}
             />
           </Group>
           <Group title="Web & social">
