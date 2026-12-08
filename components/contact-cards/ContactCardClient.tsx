@@ -89,8 +89,26 @@ function WhatsappIcon() {
 }
 function OfficeIcon() {
   return (
+    <svg viewBox="0 0 24 24"><path d="M5 21V4a1 1 0 011-1h12a1 1 0 011 1v17M3 21h18M9 7h1M14 7h1M9 11h1M14 11h1M10 21v-5h4v5" /></svg>
+  );
+}
+function HomeIcon() {
+  return (
     <svg viewBox="0 0 24 24"><path d="M4 21V8l8-5 8 5v13M9 21v-6h6v6" /></svg>
   );
+}
+function FaxIcon() {
+  return (
+    <svg viewBox="0 0 24 24"><path d="M7 8V3h10v5M7 18H5a2 2 0 01-2-2v-6a2 2 0 012-2h14a2 2 0 012 2v6a2 2 0 01-2 2h-2M7 14h10v7H7z" /></svg>
+  );
+}
+// There is no "fax" phone type, so a fax number is recognised by its label.
+function PhoneRowIcon({ type, label }: { type: string; label: string }) {
+  if (/\bfax\b/i.test(label)) return <FaxIcon />;
+  if (type === "whatsapp") return <WhatsappIcon />;
+  if (type === "office") return <OfficeIcon />;
+  if (type === "home") return <HomeIcon />;
+  return <PhoneIcon />;
 }
 function EmailIcon() {
   return (
@@ -474,7 +492,7 @@ export default function ContactCardClient({ data }: { data: ContactCardData }) {
                     rel={p.type === "whatsapp" ? "noopener noreferrer" : undefined}
                   >
                     <span className="cc-ico">
-                      {p.type === "whatsapp" ? <WhatsappIcon /> : p.type === "office" ? <OfficeIcon /> : <PhoneIcon />}
+                      <PhoneRowIcon type={p.type} label={p.label} />
                     </span>
                     <span className="cc-rt">
                       <span className="cc-rl">{p.label}</span>
