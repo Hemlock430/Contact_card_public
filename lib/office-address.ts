@@ -5,14 +5,18 @@
  */
 const URL_LINE = /^https?:\/\/\S+$/i;
 
+export function isMapsUrl(text: string): boolean {
+  return URL_LINE.test(text.trim());
+}
+
 export function splitOfficeAddress(raw: string | null | undefined): { address: string; mapsUrl: string } {
-  const lines = (raw ?? "").split("\n");
-  let mapsUrl = "";
-  while (lines.length && lines[lines.length - 1].trim() === "") lines.pop();
-  if (lines.length && URL_LINE.test(lines[lines.length - 1].trim())) {
-    mapsUrl = lines.pop()!.trim();
-  }
-  return { address: lines.join("\n"), mapsUrl };
+  const text = raw ?? "";
+  const lines = text.split("\n");
+  let last = lines.length - 1;
+  while (last >= 0 && lines[last].trim() === "") last--;
+  // Without a link, return the text untouched so Enter works while typing.
+  if (last < 0 || !isMapsUrl(lines[last])) return { address: text, mapsUrl: "" };
+  return { address: lines.slice(0, last).join("\n"), mapsUrl: lines[last].trim() };
 }
 
 export function joinOfficeAddress(address: string, mapsUrl: string): string {
